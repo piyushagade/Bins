@@ -161,7 +161,7 @@ namespace WinBins.Views
             };
             var placeholderText = new TextBlock
             {
-                Text = "Search apps, folders, websites, and actions across all Bins...",
+                Text = L.T("omni.placeholder"),
                 FontSize = 14.5,
                 Foreground = FluentTheme.TextMuted,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -197,7 +197,7 @@ namespace WinBins.Views
 
             _emptyStateText = new TextBlock
             {
-                Text = "No matching items found across your Bins.",
+                Text = L.T("omni.empty"),
                 FontSize = 13,
                 Foreground = FluentTheme.TextMuted,
                 HorizontalAlignment = HorizontalAlignment.Center,

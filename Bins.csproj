@@ -75,6 +75,7 @@
     <Compile Include="Models\BinModels.cs" />
     <Compile Include="Interop\Win32Interop.cs" />
     <Compile Include="Services\ConfigService.cs" />
+    <Compile Include="Services\LocalizationService.cs" />
     <Compile Include="Services\IconService.cs" />
     <Compile Include="Services\LauncherService.cs" />
     <Compile Include="Services\ShortcutService.cs" />
@@ -99,12 +100,22 @@
     <Compile Include="Views\ItemPropertiesDialogWindow.cs" />
     <Compile Include="Views\OmniSearchWindow.cs" />
     <Compile Include="Views\ShelfWindow.cs" />
+    <Compile Include="Views\TrayMenuWindow.cs" />
+    <Compile Include="Views\LanguagePickerDialogWindow.cs" />
     <Compile Include="Views\TaskbarPinGuideDialog.cs" />
     <Compile Include="Views\MainWindow.cs" />
   </ItemGroup>
 
   <ItemGroup>
     <EmbeddedResource Include="app.ico" />
+    <EmbeddedResource Include="Resources\Locales\en.json" />
+    <EmbeddedResource Include="Resources\Locales\es.json" />
+    <EmbeddedResource Include="Resources\Locales\fr.json" />
+    <EmbeddedResource Include="Resources\Locales\de.json" />
+    <EmbeddedResource Include="Resources\Locales\ja.json" />
+    <EmbeddedResource Include="Resources\Locales\ko.json" />
+    <EmbeddedResource Include="Resources\Locales\zh.json" />
+    <EmbeddedResource Include="Resources\Locales\hi.json" />
   </ItemGroup>
 
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />

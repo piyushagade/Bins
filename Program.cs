@@ -193,7 +193,7 @@ namespace WinBins
         private OmniSearchWindow _omniSearchWindow;
         private MainWindow _mainWindow;
         private System.Windows.Forms.NotifyIcon _trayIcon;
-        private Font _trayBoldFont;
+        private TrayMenuWindow _trayMenuWindow;
         private Icon _trayDrawingIcon;
         private System.Windows.Threading.DispatcherTimer _memoryTrimTimer;
         private bool _isShuttingDown;
@@ -239,7 +239,25 @@ namespace WinBins
                     _configService.Current.ThemeMode,
                     _configService.Current.FlyoutBackdrop,
                     _configService.Current.FlyoutOpacityPercent);
+
+                if (_configService.IsFirstRun && !_configService.Current.HasSelectedLanguage &&
+                    !_startInBackground && string.IsNullOrWhiteSpace(_initialPayload))
+                {
+                    var langPicker = new LanguagePickerDialogWindow(_configService.Current.LanguageCode);
+                    langPicker.ShowDialog();
+                    _configService.Current.LanguageCode = string.IsNullOrWhiteSpace(langPicker.SelectedLanguageCode)
+                        ? "en"
+                        : langPicker.SelectedLanguageCode;
+                    _configService.Current.HasSelectedLanguage = true;
+                    _configService.Save(notify: false);
+                }
+
+                LocalizationService.Initialize(_configService.Current.LanguageCode);
                 ShellContextMenuService.SyncExplorerContextMenu(_configService.Current);
+            }
+            else
+            {
+                LocalizationService.Initialize("en");
             }
 
             _iconService = new IconService(_configService);
@@ -556,6 +574,13 @@ namespace WinBins
                 Visible = true
             };
 
+            _trayIcon.MouseUp += (_, e) =>
+            {
+                if (e.Button == System.Windows.Forms.MouseButtons.Right)
+                {
+                    Dispatcher.BeginInvoke(new Action(ShowTrayMenuAtCursor));
+                }
+            };
             _trayIcon.DoubleClick += (_, __) => Dispatcher.BeginInvoke(new Action(() => ShowManager(null)));
             _trayIcon.BalloonTipClicked += (_, __) =>
             {
@@ -574,7 +599,63 @@ namespace WinBins
                     catch { }
                 }
             };
-            RebuildTrayMenu();
+        }
+
+        private void ShowTrayMenuAtCursor()
+        {
+            if (_isShuttingDown)
+                return;
+
+            if (_trayMenuWindow != null)
+            {
+                _trayMenuWindow.CloseAll();
+                _trayMenuWindow = null;
+            }
+
+            _peekWindow?.HidePeek();
+            Win32Interop.GetCursorPos(out Win32Interop.POINT pt);
+
+            var menu = new TrayMenuWindow(
+                _configService,
+                _availableUpdate,
+                onOpenBin: (bin, anchorPt) =>
+                {
+                    _popupWindow.ShowForBin(bin, anchorPt);
+                    _analyticsService?.TrackFeature("flyout");
+                },
+                onSwitchProfile: profileId => SwitchActiveProfile(profileId),
+                onOpenShelf: ToggleShelfAtCursor,
+                onOpenSearch: () =>
+                {
+                    _popupWindow?.HidePopup();
+                    EnsureOmniSearchWindow().ShowSearch();
+                    _analyticsService?.TrackFeature("omnisearch");
+                },
+                onOpenManager: () => ShowManager(null),
+                onExit: ExitCleanly,
+                onOpenReleaseUrl: url =>
+                {
+                    try
+                    {
+                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                        {
+                            FileName = url,
+                            UseShellExecute = true
+                        });
+                    }
+                    catch { }
+                });
+
+            menu.Closed += (_, __) =>
+            {
+                if (ReferenceEquals(_trayMenuWindow, menu))
+                {
+                    _trayMenuWindow = null;
+                }
+            };
+
+            _trayMenuWindow = menu;
+            menu.ShowAtCursor(new System.Drawing.Point(pt.X, pt.Y));
         }
 
         private void OnUpdateAvailable(UpdateCheckResult result, bool shouldNotifyToast)
@@ -609,114 +690,13 @@ namespace WinBins
 
         private void RebuildTrayMenu()
         {
-            if (_trayIcon == null)
-                return;
-
-            var menu = new System.Windows.Forms.ContextMenuStrip();
-
-            if (_availableUpdate != null && _availableUpdate.IsUpdateAvailable)
+            // TrayMenuWindow is built dynamically from live config on right-click;
+            // close any currently visible menu so stale entries are never shown.
+            if (_trayMenuWindow != null)
             {
-                string releaseUrl = _availableUpdate.ReleaseUrl;
-                var updateItem = new System.Windows.Forms.ToolStripMenuItem($"Update available (v{_availableUpdate.LatestVersion})...");
-                updateItem.Click += (_, __) =>
-                {
-                    if (!string.IsNullOrWhiteSpace(releaseUrl))
-                    {
-                        try
-                        {
-                            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                            {
-                                FileName = releaseUrl,
-                                UseShellExecute = true
-                            });
-                        }
-                        catch { }
-                    }
-                };
-                menu.Items.Add(updateItem);
-                menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+                _trayMenuWindow.CloseAll();
+                _trayMenuWindow = null;
             }
-
-            var bins = _configService.Current?.Bins;
-            if (bins != null && bins.Count > 0)
-            {
-                foreach (BinGroup bin in bins)
-                {
-                    BinGroup captured = bin;
-                    var binItem = new System.Windows.Forms.ToolStripMenuItem($"Open \"{captured.Name}\"");
-                    binItem.Click += (_, __) => Dispatcher.BeginInvoke(new Action(() =>
-                    {
-                        Win32Interop.GetCursorPos(out Win32Interop.POINT pt);
-                        _popupWindow.ShowForBin(captured, new System.Drawing.Point(pt.X, pt.Y));
-                        _analyticsService?.TrackFeature("flyout");
-                    }));
-                    menu.Items.Add(binItem);
-                }
-                menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-            }
-
-            var profiles = _configService.Current?.Profiles;
-            if (profiles != null && profiles.Count > 0)
-            {
-                var profileMenu = new System.Windows.Forms.ToolStripMenuItem("Profiles");
-                string activeId = _configService.Current.ActiveProfileId ?? string.Empty;
-
-                var allItem = new System.Windows.Forms.ToolStripMenuItem("All Bins")
-                {
-                    Checked = string.IsNullOrWhiteSpace(activeId)
-                };
-                allItem.Click += (_, __) => Dispatcher.BeginInvoke(new Action(() => SwitchActiveProfile("all")));
-                profileMenu.DropDownItems.Add(allItem);
-                profileMenu.DropDownItems.Add(new System.Windows.Forms.ToolStripSeparator());
-
-                foreach (BinProfile profile in profiles)
-                {
-                    if (profile == null) continue;
-                    BinProfile capturedProf = profile;
-                    var pItem = new System.Windows.Forms.ToolStripMenuItem(capturedProf.Name)
-                    {
-                        Checked = string.Equals(activeId, capturedProf.Id, StringComparison.OrdinalIgnoreCase)
-                    };
-                    pItem.Click += (_, __) => Dispatcher.BeginInvoke(new Action(() => SwitchActiveProfile(capturedProf.Id)));
-                    profileMenu.DropDownItems.Add(pItem);
-                }
-
-                menu.Items.Add(profileMenu);
-                menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-            }
-
-            var shelfTrayItem = new System.Windows.Forms.ToolStripMenuItem("Open Shelf");
-            shelfTrayItem.Click += (_, __) => Dispatcher.BeginInvoke(new Action(ToggleShelfAtCursor));
-            menu.Items.Add(shelfTrayItem);
-
-            var searchTrayItem = new System.Windows.Forms.ToolStripMenuItem("Search All Bins...");
-            searchTrayItem.Click += (_, __) => Dispatcher.BeginInvoke(new Action(() =>
-            {
-                _popupWindow?.HidePopup();
-                EnsureOmniSearchWindow().ShowSearch();
-                _analyticsService?.TrackFeature("omnisearch");
-            }));
-            menu.Items.Add(searchTrayItem);
-
-            var oldBoldFont = _trayBoldFont;
-            _trayBoldFont = new Font(menu.Font, System.Drawing.FontStyle.Bold);
-            var managerItem = new System.Windows.Forms.ToolStripMenuItem("Bins Manager...")
-            {
-                Font = _trayBoldFont
-            };
-            managerItem.Click += (_, __) => Dispatcher.BeginInvoke(new Action(() => ShowManager(null)));
-            menu.Items.Add(managerItem);
-
-            menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-
-            var exitItem = new System.Windows.Forms.ToolStripMenuItem("Exit Bins");
-            exitItem.Click += (_, __) => Dispatcher.BeginInvoke(new Action(ExitCleanly));
-            menu.Items.Add(exitItem);
-
-            var oldMenu = _trayIcon.ContextMenuStrip;
-            _trayIcon.ContextMenuStrip = menu;
-            oldMenu?.Dispose();
-            oldBoldFont?.Dispose();
         }
 
         private void StartIpcServer()
@@ -950,17 +930,18 @@ namespace WinBins
             try { _memoryTrimTimer?.Stop(); } catch { }
             try { _ipcCts?.Cancel(); } catch { }
 
+            if (_trayMenuWindow != null)
+            {
+                _trayMenuWindow.CloseAll();
+                _trayMenuWindow = null;
+            }
+
             if (_trayIcon != null)
             {
-                var oldMenu = _trayIcon.ContextMenuStrip;
-                _trayIcon.ContextMenuStrip = null;
-                oldMenu?.Dispose();
                 _trayIcon.Visible = false;
                 _trayIcon.Dispose();
                 _trayIcon = null;
             }
-            _trayBoldFont?.Dispose();
-            _trayBoldFont = null;
             _trayDrawingIcon?.Dispose();
 
             _updateCheckService?.Dispose();

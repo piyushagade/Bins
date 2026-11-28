@@ -137,7 +137,7 @@ namespace WinBins.Views
             _placeholderIcon = _iconService.GetDefaultPlaceholderImageSource();
 
             bool isTaskbarMode = _mode == AppPickerMode.TaskbarRunningAndPinned;
-            Title = isTaskbarMode ? "Add Running & Pinned Taskbar Items" : "Add Installed & Store Apps";
+            Title = isTaskbarMode ? L.T("picker.taskbar.title") : L.T("picker.startMenu.title");
             Width = 540;
             Height = 580;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -165,8 +165,8 @@ namespace WinBins.Views
             var header = new TextBlock
             {
                 Text = isTaskbarMode
-                    ? "Select taskbar apps & folders to add to this Bin"
-                    : "Select applications to add to this Bin",
+                    ? L.T("picker.taskbar.header")
+                    : L.T("picker.startMenu.header"),
                 FontFamily = FluentTheme.DisplayFont,
                 FontSize = 17,
                 FontWeight = FontWeights.SemiBold,
@@ -178,8 +178,8 @@ namespace WinBins.Views
             _searchBox = FluentTheme.CreateTextBox(
                 "",
                 isTaskbarMode
-                    ? "Filter running & pinned taskbar apps or folders..."
-                    : "Search Start Menu & Microsoft Store apps...");
+                    ? L.T("picker.taskbar.placeholder")
+                    : L.T("picker.startMenu.placeholder"));
             _searchBox.Margin = new Thickness(0, 0, 0, 12);
             _searchBox.TextChanged += (_, __) => ApplyFilter();
             Grid.SetRow(_searchBox, 1);
@@ -215,8 +215,8 @@ namespace WinBins.Views
             _statusText = new TextBlock
             {
                 Text = isTaskbarMode
-                    ? "Scanning running & pinned taskbar items..."
-                    : "Loading installed & Store apps...",
+                    ? L.T("picker.taskbar.loading")
+                    : L.T("picker.startMenu.loading"),
                 FontSize = 13,
                 Foreground = FluentTheme.TextMuted,
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -233,11 +233,11 @@ namespace WinBins.Views
             root.Children.Add(listBorder);
 
             var footer = new DockPanel { Margin = new Thickness(0, 14, 0, 0) };
-            var cancelBtn = FluentTheme.CreateButton("Cancel");
+            var cancelBtn = FluentTheme.CreateButton(L.T("common.cancel"));
             cancelBtn.IsCancel = true;
             cancelBtn.Click += (_, __) => { DialogResult = false; Close(); };
 
-            _addBtn = FluentTheme.CreateButton("Add Selected", isPrimary: true);
+            _addBtn = FluentTheme.CreateButton(L.T("picker.addSelected"), isPrimary: true);
             _addBtn.IsEnabled = false;
             _addBtn.IsDefault = true;
             _addBtn.Margin = new Thickness(8, 0, 0, 0);
@@ -412,9 +412,9 @@ namespace WinBins.Views
             {
                 _statusText.Text = string.IsNullOrEmpty(query)
                     ? (_mode == AppPickerMode.TaskbarRunningAndPinned
-                        ? "No running or pinned non-Bin apps or folders were found on the taskbar."
-                        : "No installed or Store applications were found.")
-                    : $"No matches for \"{query}\".";
+                        ? L.T("picker.taskbar.empty")
+                        : L.T("picker.startMenu.empty"))
+                    : L.T("picker.noMatches", query);
                 _statusText.Visibility = Visibility.Visible;
             }
             else
@@ -449,8 +449,18 @@ namespace WinBins.Views
             int n = _selectedKeys.Count;
             _addBtn.IsEnabled = n > 0;
             bool isTaskbar = _mode == AppPickerMode.TaskbarRunningAndPinned;
-            string noun = isTaskbar ? "Item" : "App";
-            _addBtn.Content = n > 0 ? $"Add {n} {noun}{(n == 1 ? "" : "s")}" : "Add Selected";
+            if (n <= 0)
+            {
+                _addBtn.Content = L.T("picker.addSelected");
+            }
+            else if (isTaskbar)
+            {
+                _addBtn.Content = n == 1 ? L.T("picker.addItemsSingle", n) : L.T("picker.addItemsPlural", n);
+            }
+            else
+            {
+                _addBtn.Content = n == 1 ? L.T("picker.addAppsSingle", n) : L.T("picker.addAppsPlural", n);
+            }
         }
 
         private bool TryGetInstantIcon(string path, out BitmapSource cached)

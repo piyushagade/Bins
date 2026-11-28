@@ -32,6 +32,7 @@ namespace WinBins.Views
         private readonly GlobalHotkeyManager _hotkeyManager;
         private readonly Action _onOpenSearch;
         private readonly Action _themeChangedHandler;
+        private readonly Action _languageChangedHandler;
         private bool _isClosed;
 
         private enum WorkspacePane
@@ -157,6 +158,7 @@ namespace WinBins.Views
         private StackPanel _itemsListPanel;
 
         // Global Settings page controls
+        private ComboBox _languageCombo;
         private Border _themeDarkBtn;
         private TextBlock _themeDarkText;
         private Border _themeLightBtn;
@@ -213,6 +215,10 @@ namespace WinBins.Views
         private TextBlock _updateBannerText;
         private UpdateCheckResult _availableUpdate;
         private bool _updateBannerDismissed;
+        private bool _hasAppliedSavedPlacement;
+        private bool _pendingRestoreMaximized;
+        private bool _wasMaximizedBeforeMinimize;
+        private bool _windowPlacementDirty;
 
         public bool AllowRealClose { get; set; }
 
@@ -251,6 +257,8 @@ namespace WinBins.Views
             FontFamily = FluentTheme.BodyFont;
             AllowDrop = true;
 
+            ApplySavedWindowPlacement();
+
             SourceInitialized += (_, __) =>
             {
                 IntPtr hwnd = new WindowInteropHelper(this).Handle;
@@ -259,6 +267,13 @@ namespace WinBins.Views
                     useMica: false,
                     captionColorRef: FluentTheme.ActiveCaptionColorRef,
                     forceDarkMode: !FluentTheme.IsLightThemeActive);
+
+                if (_pendingRestoreMaximized)
+                {
+                    _pendingRestoreMaximized = false;
+                    WindowState = WindowState.Maximized;
+                }
+                _hasAppliedSavedPlacement = true;
             };
 
             _themeChangedHandler = () =>
@@ -285,6 +300,22 @@ namespace WinBins.Views
             };
             FluentTheme.ThemeChanged += _themeChangedHandler;
 
+            _languageChangedHandler = () =>
+            {
+                if (_isClosed)
+                    return;
+
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (_isClosed)
+                        return;
+
+                    BuildLayout();
+                    RefreshFullUi();
+                }));
+            };
+            LocalizationService.LanguageChanged += _languageChangedHandler;
+
             BuildLayout();
 
             _selectedBin = _configService.Current?.Bins?.FirstOrDefault();
@@ -293,6 +324,17 @@ namespace WinBins.Views
             DragOver += MainWindow_DragOver;
             DragLeave += (_, __) => _dropHighlightOverlay.Visibility = Visibility.Collapsed;
             Drop += MainWindow_Drop;
+            LocationChanged += (_, __) => CaptureWindowPlacementToConfig(persistNow: false);
+            SizeChanged += (_, __) => CaptureWindowPlacementToConfig(persistNow: false);
+            StateChanged += (_, __) =>
+            {
+                if (WindowState == WindowState.Maximized)
+                    _wasMaximizedBeforeMinimize = true;
+                else if (WindowState == WindowState.Normal)
+                    _wasMaximizedBeforeMinimize = false;
+
+                CaptureWindowPlacementToConfig(persistNow: false);
+            };
             Closing += MainWindow_Closing;
             Closed += MainWindow_Closed;
             PreviewKeyDown += MainWindow_PreviewKeyDown;
@@ -498,7 +540,7 @@ namespace WinBins.Views
             }
             if (WindowState == WindowState.Minimized)
             {
-                WindowState = WindowState.Normal;
+                WindowState = _wasMaximizedBeforeMinimize ? WindowState.Maximized : WindowState.Normal;
             }
             IntPtr hwnd = new WindowInteropHelper(this).Handle;
             if (hwnd != IntPtr.Zero)
@@ -533,6 +575,23 @@ namespace WinBins.Views
                     if (_themeDarkBtn != null) ApplySegmentVisual(_themeDarkBtn, _themeDarkText, theme == BinThemeMode.Dark);
                     if (_themeLightBtn != null) ApplySegmentVisual(_themeLightBtn, _themeLightText, theme == BinThemeMode.Light);
                     if (_themeSystemBtn != null) ApplySegmentVisual(_themeSystemBtn, _themeSystemText, theme == BinThemeMode.System);
+
+                    if (_languageCombo != null)
+                    {
+                        string langCode = string.IsNullOrWhiteSpace(_configService.Current.LanguageCode)
+                            ? "en"
+                            : _configService.Current.LanguageCode.Trim();
+                        int matchIdx = 0;
+                        for (int i = 0; i < LocalizationService.SupportedLanguages.Count; i++)
+                        {
+                            if (string.Equals(LocalizationService.SupportedLanguages[i].Code, langCode, StringComparison.OrdinalIgnoreCase))
+                            {
+                                matchIdx = i;
+                                break;
+                            }
+                        }
+                        _languageCombo.SelectedIndex = matchIdx;
+                    }
 
                     BinBackdropStyle backdrop = _configService.Current.FlyoutBackdrop;
                     if (_backdropAcrylicBtn != null) ApplySegmentVisual(_backdropAcrylicBtn, _backdropAcrylicText, backdrop == BinBackdropStyle.Acrylic);
@@ -694,13 +753,13 @@ namespace WinBins.Views
                 VerticalAlignment = VerticalAlignment.Center
             };
 
-            var searchAllBtn = FluentTheme.CreateIconButton("\uE721", "Search all Bins (Ctrl+K)", size: 28, iconSize: 12);
+            var searchAllBtn = FluentTheme.CreateIconButton("\uE721", L.T("nav.searchAllTooltip"), size: 28, iconSize: 12);
             searchAllBtn.Margin = new Thickness(0, 0, 2, 0);
             searchAllBtn.Click += (_, __) => _onOpenSearch?.Invoke();
             navHeaderActions.Children.Add(searchAllBtn);
 
-            var newBinIconBtn = FluentTheme.CreateButton("New", isSubtle: true, padding: new Thickness(8, 4, 9, 4), iconGlyph: "\uE710");
-            newBinIconBtn.ToolTip = "Create a new Bin (Right-click for Smart Folder Bin presets)";
+            var newBinIconBtn = FluentTheme.CreateButton(L.T("common.new"), isSubtle: true, padding: new Thickness(8, 4, 9, 4), iconGlyph: "\uE710");
+            newBinIconBtn.ToolTip = L.T("nav.newBinTooltip");
             newBinIconBtn.Click += CreateNewBin_Click;
             newBinIconBtn.MouseRightButtonUp += (s, e) =>
             {
@@ -714,7 +773,7 @@ namespace WinBins.Views
 
             navHeader.Children.Add(new TextBlock
             {
-                Text = "Bins",
+                Text = L.T("nav.bins"),
                 FontFamily = FluentTheme.DisplayFont,
                 FontSize = 14,
                 FontWeight = FontWeights.SemiBold,
@@ -745,7 +804,7 @@ namespace WinBins.Views
             _shelfNavRow = CreateFooterNavRow(
                 "\uE8A9",
                 FluentTheme.AccentBrush,
-                "Shelf",
+                L.T("nav.shelf"),
                 WorkspacePane.Shelf,
                 out _shelfNavPill);
             navFooter.Children.Add(_shelfNavRow);
@@ -762,7 +821,7 @@ namespace WinBins.Views
             _settingsNavRow = CreateFooterNavRow(
                 "\uE713",
                 FluentTheme.TextSecondary,
-                "Settings",
+                L.T("nav.settings"),
                 WorkspacePane.Settings,
                 out _settingsNavPill);
             navFooter.Children.Add(_settingsNavRow);
@@ -770,7 +829,7 @@ namespace WinBins.Views
             _whatsNewNavRow = CreateFooterNavRow(
                 "\uE789",
                 FluentTheme.TextSecondary,
-                "What's New",
+                L.T("nav.whatsNew"),
                 WorkspacePane.WhatsNew,
                 out _whatsNewNavPill);
             navFooter.Children.Add(_whatsNewNavRow);
@@ -778,7 +837,7 @@ namespace WinBins.Views
             _aboutNavRow = CreateFooterNavRow(
                 "\uE946",
                 FluentTheme.TextSecondary,
-                "About Bins",
+                L.T("nav.about"),
                 WorkspacePane.About,
                 out _aboutNavPill);
             navFooter.Children.Add(_aboutNavRow);
@@ -900,7 +959,7 @@ namespace WinBins.Views
 
             _updateBannerText = new TextBlock
             {
-                Text = "A new version of Bins is available.",
+                Text = L.T("update.availableShort"),
                 FontSize = 12.5,
                 Foreground = FluentTheme.TextPrimary,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -909,7 +968,7 @@ namespace WinBins.Views
             Grid.SetColumn(_updateBannerText, 1);
             grid.Children.Add(_updateBannerText);
 
-            var viewBtn = FluentTheme.CreateButton("View update", isPrimary: true, padding: new Thickness(10, 4, 10, 4));
+            var viewBtn = FluentTheme.CreateButton(L.T("update.viewUpdate"), isPrimary: true, padding: new Thickness(10, 4, 10, 4));
             viewBtn.Margin = new Thickness(10, 0, 6, 0);
             viewBtn.Click += (_, __) =>
             {
@@ -922,7 +981,7 @@ namespace WinBins.Views
             Grid.SetColumn(viewBtn, 2);
             grid.Children.Add(viewBtn);
 
-            var dismissBtn = FluentTheme.CreateButton("Dismiss", padding: new Thickness(8, 4, 8, 4));
+            var dismissBtn = FluentTheme.CreateButton(L.T("common.dismiss"), padding: new Thickness(8, 4, 8, 4));
             dismissBtn.Click += (_, __) =>
             {
                 _updateBannerDismissed = true;
@@ -944,7 +1003,7 @@ namespace WinBins.Views
 
             if (update != null && update.IsUpdateAvailable && !_updateBannerDismissed)
             {
-                _updateBannerText.Text = $"Bins v{update.LatestVersion} is available (currently v{update.CurrentVersion}).";
+                _updateBannerText.Text = L.T("update.availableDetail", update.LatestVersion, update.CurrentVersion);
                 _updateBanner.Visibility = Visibility.Visible;
             }
             else
@@ -1057,7 +1116,7 @@ namespace WinBins.Views
             };
 
             _addToTaskbarBtn = FluentTheme.CreateButton(
-                "Add to Taskbar",
+                L.T("bin.addToTaskbar"),
                 isPrimary: true,
                 padding: new Thickness(13, 7, 14, 7),
                 iconGlyph: "\uE718");
@@ -1075,7 +1134,7 @@ namespace WinBins.Views
             _pinGuideBtn.Click += (_, __) => ShowTaskbarPinGuide(_selectedBin, forceShow: true);
             actionRow.Children.Add(_pinGuideBtn);
 
-            var previewBtn = FluentTheme.CreateButton("Preview", padding: new Thickness(12, 7, 12, 7));
+            var previewBtn = FluentTheme.CreateButton(L.T("common.preview"), padding: new Thickness(12, 7, 12, 7));
             previewBtn.ToolTip = "Open this Bin's flyout popup";
             previewBtn.Click += (_, __) => OpenPopupPreview();
             actionRow.Children.Add(previewBtn);
@@ -1113,7 +1172,7 @@ namespace WinBins.Views
             });
             flyoutExpanderContent.Children.Add(new TextBlock
             {
-                Text = "Flyout options",
+                Text = L.T("bin.flyoutOptions"),
                 FontSize = 12.5,
                 Foreground = FluentTheme.TextPrimary,
                 VerticalAlignment = VerticalAlignment.Center
@@ -1126,7 +1185,7 @@ namespace WinBins.Views
             flyoutExpanderBtn.Click += (_, __) => SetFlyoutOptionsOpen(!_flyoutOptionsExpanded);
             rightControls.Children.Add(flyoutExpanderBtn);
 
-            _addItemsBtn = FluentTheme.CreateButton("Add", padding: new Thickness(12, 0, 13, 0), iconGlyph: "\uE710");
+            _addItemsBtn = FluentTheme.CreateButton(L.T("common.add"), padding: new Thickness(12, 0, 13, 0), iconGlyph: "\uE710");
             _addItemsBtn.Height = 32;
             _addItemsBtn.Margin = new Thickness(8, 0, 0, 0);
             _addItemsBtn.Click += AddMenuButton_Click;
@@ -1137,7 +1196,7 @@ namespace WinBins.Views
 
             var itemsSectionTitle = new TextBlock
             {
-                Text = "Items",
+                Text = L.T("bin.items"),
                 FontSize = 13,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = FluentTheme.TextSecondary,
@@ -2490,7 +2549,7 @@ namespace WinBins.Views
 
             panel.Children.Add(new TextBlock
             {
-                Text = "Settings",
+                Text = L.T("settings.title"),
                 FontFamily = FluentTheme.DisplayFont,
                 FontSize = 22,
                 FontWeight = FontWeights.SemiBold,
@@ -2498,7 +2557,38 @@ namespace WinBins.Views
             });
 
             // --- APPEARANCE ---
-            panel.Children.Add(CreateSettingsSectionHeader("Appearance", isFirst: true));
+            panel.Children.Add(CreateSettingsSectionHeader(L.T("settings.section.appearance"), isFirst: true));
+
+            // Language Picker
+            _languageCombo = new ComboBox
+            {
+                Width = 196,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            foreach (LanguageOption opt in LocalizationService.SupportedLanguages)
+            {
+                _languageCombo.Items.Add(opt);
+            }
+            _languageCombo.SelectionChanged += (_, __) =>
+            {
+                if (_updatingUi || _configService.Current == null)
+                    return;
+
+                if (_languageCombo.SelectedItem is LanguageOption selected)
+                {
+                    if (!string.Equals(_configService.Current.LanguageCode, selected.Code, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _configService.Current.LanguageCode = selected.Code;
+                        _configService.Save(notify: false);
+                        LocalizationService.SetLanguage(selected.Code, raiseEvent: true);
+                    }
+                }
+            };
+            panel.Children.Add(CreateSettingsCard(
+                "\uF2B7",
+                L.T("settings.language.title"),
+                L.T("settings.language.desc"),
+                _languageCombo));
 
             var themeTrack = new Border
             {
@@ -2509,17 +2599,17 @@ namespace WinBins.Views
                 Padding = new Thickness(2)
             };
             var themeRow = new StackPanel { Orientation = Orientation.Horizontal };
-            _themeDarkBtn = CreateSegmentOption(null, "Dark", out _themeDarkText, () => SetAppTheme(BinThemeMode.Dark));
-            _themeLightBtn = CreateSegmentOption(null, "Light", out _themeLightText, () => SetAppTheme(BinThemeMode.Light));
-            _themeSystemBtn = CreateSegmentOption(null, "System", out _themeSystemText, () => SetAppTheme(BinThemeMode.System));
+            _themeDarkBtn = CreateSegmentOption(null, L.T("settings.theme.dark"), out _themeDarkText, () => SetAppTheme(BinThemeMode.Dark));
+            _themeLightBtn = CreateSegmentOption(null, L.T("settings.theme.light"), out _themeLightText, () => SetAppTheme(BinThemeMode.Light));
+            _themeSystemBtn = CreateSegmentOption(null, L.T("settings.theme.system"), out _themeSystemText, () => SetAppTheme(BinThemeMode.System));
             themeRow.Children.Add(_themeDarkBtn);
             themeRow.Children.Add(_themeLightBtn);
             themeRow.Children.Add(_themeSystemBtn);
             themeTrack.Child = themeRow;
             panel.Children.Add(CreateSettingsCard(
                 "\uE790",
-                "App theme",
-                "Choose Dark, Light, or follow your Windows 11 system color mode",
+                L.T("settings.theme.title"),
+                L.T("settings.theme.desc"),
                 themeTrack));
 
             // Flyout Backdrop (Acrylic / Mica / Solid)
@@ -2532,17 +2622,17 @@ namespace WinBins.Views
                 Padding = new Thickness(2)
             };
             var backdropRow = new StackPanel { Orientation = Orientation.Horizontal };
-            _backdropAcrylicBtn = CreateSegmentOption(null, "Acrylic", out _backdropAcrylicText, () => SetFlyoutBackdrop(BinBackdropStyle.Acrylic));
-            _backdropMicaBtn = CreateSegmentOption(null, "Mica", out _backdropMicaText, () => SetFlyoutBackdrop(BinBackdropStyle.Mica));
-            _backdropSolidBtn = CreateSegmentOption(null, "Solid", out _backdropSolidText, () => SetFlyoutBackdrop(BinBackdropStyle.Solid));
+            _backdropAcrylicBtn = CreateSegmentOption(null, L.T("settings.backdrop.acrylic"), out _backdropAcrylicText, () => SetFlyoutBackdrop(BinBackdropStyle.Acrylic));
+            _backdropMicaBtn = CreateSegmentOption(null, L.T("settings.backdrop.mica"), out _backdropMicaText, () => SetFlyoutBackdrop(BinBackdropStyle.Mica));
+            _backdropSolidBtn = CreateSegmentOption(null, L.T("settings.backdrop.solid"), out _backdropSolidText, () => SetFlyoutBackdrop(BinBackdropStyle.Solid));
             backdropRow.Children.Add(_backdropAcrylicBtn);
             backdropRow.Children.Add(_backdropMicaBtn);
             backdropRow.Children.Add(_backdropSolidBtn);
             backdropTrack.Child = backdropRow;
             panel.Children.Add(CreateSettingsCard(
                 "\uE81E",
-                "Flyout backdrop material",
-                "Choose between translucent Acrylic blur, subtle Windows 11 Mica, or a Solid background",
+                L.T("settings.backdrop.title"),
+                L.T("settings.backdrop.desc"),
                 backdropTrack));
 
             // Flyout Opacity Slider
@@ -2573,8 +2663,8 @@ namespace WinBins.Views
             opacityControl.Children.Add(_opacityValueText);
             panel.Children.Add(CreateSettingsCard(
                 "\uE706",
-                "Flyout transparency",
-                "Adjust background opacity for Acrylic frosted blur and Solid glass flyouts (15%–100%)",
+                L.T("settings.opacity.title"),
+                L.T("settings.opacity.desc"),
                 opacityControl));
 
             // Tile Icon Size Selector
@@ -2598,12 +2688,12 @@ namespace WinBins.Views
             iconSizeTrack.Child = iconSizeRow;
             panel.Children.Add(CreateSettingsCard(
                 "\uE740",
-                "Flyout tile icon size",
-                "Scale icon size inside Bin flyouts (default 32px)",
+                L.T("settings.iconSize.title"),
+                L.T("settings.iconSize.desc"),
                 iconSizeTrack));
 
             // --- PROFILES ---
-            panel.Children.Add(CreateSettingsSectionHeader("Bin Profiles"));
+            panel.Children.Add(CreateSettingsSectionHeader(L.T("settings.section.profiles")));
 
             var profilesCard = new Border
             {
@@ -2627,14 +2717,14 @@ namespace WinBins.Views
             var profilesTitleStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             profilesTitleStack.Children.Add(new TextBlock
             {
-                Text = "Taskbar Bin profiles (Work, Dev, Gaming...)",
+                Text = L.T("settings.profiles.title"),
                 FontSize = 13.5,
                 Foreground = FluentTheme.TextPrimary,
                 TextWrapping = TextWrapping.Wrap
             });
             profilesTitleStack.Children.Add(new TextBlock
             {
-                Text = "Switch which Bins are active on the taskbar with 1 click or from the system tray",
+                Text = L.T("settings.profiles.desc"),
                 FontSize = 12,
                 Foreground = FluentTheme.TextMuted,
                 TextWrapping = TextWrapping.Wrap,
@@ -2651,7 +2741,7 @@ namespace WinBins.Views
             };
             profilesStack.Children.Add(_profilesWrapPanel);
 
-            var saveProfileBtn = FluentTheme.CreateButton("Save current as Profile...", padding: new Thickness(11, 6, 12, 6), iconGlyph: "\uE74E");
+            var saveProfileBtn = FluentTheme.CreateButton(L.T("settings.profiles.saveCurrent"), padding: new Thickness(11, 6, 12, 6), iconGlyph: "\uE74E");
             saveProfileBtn.HorizontalAlignment = HorizontalAlignment.Left;
             saveProfileBtn.Margin = new Thickness(30, 2, 0, 2);
             saveProfileBtn.Click += SaveCurrentAsProfile_Click;
@@ -2661,10 +2751,10 @@ namespace WinBins.Views
             panel.Children.Add(profilesCard);
 
             // --- BEHAVIOR ---
-            panel.Children.Add(CreateSettingsSectionHeader("Behavior"));
+            panel.Children.Add(CreateSettingsSectionHeader(L.T("settings.section.behavior")));
 
             var searchControls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            var openOmniBtn = FluentTheme.CreateButton("Search now", padding: new Thickness(10, 5, 11, 5), iconGlyph: "\uE721");
+            var openOmniBtn = FluentTheme.CreateButton(L.T("settings.search.now"), padding: new Thickness(10, 5, 11, 5), iconGlyph: "\uE721");
             openOmniBtn.Margin = new Thickness(0, 0, 8, 0);
             openOmniBtn.Click += (_, __) => _onOpenSearch?.Invoke();
             searchControls.Children.Add(openOmniBtn);
@@ -2707,8 +2797,8 @@ namespace WinBins.Views
 
             panel.Children.Add(CreateSettingsCard(
                 "\uE721",
-                "Global cross-bin search",
-                "Search and launch items across all Bins and Smart Live Folders with a system-wide shortcut",
+                L.T("settings.search.title"),
+                L.T("settings.search.desc"),
                 searchControls));
 
             _hoverToOpenToggle = FluentTheme.CreateToggleCheckBox(null, false);
@@ -2716,8 +2806,8 @@ namespace WinBins.Views
             _hoverToOpenToggle.Unchecked += GlobalSetting_Changed;
             panel.Children.Add(CreateSettingsCard(
                 "\uE8B0",
-                "Hover to open flyout",
-                "Automatically pop open a Bin's flyout when hovering your cursor over its taskbar icon",
+                L.T("settings.hoverOpen.title"),
+                L.T("settings.hoverOpen.desc"),
                 _hoverToOpenToggle));
 
             _liveWindowThumbnailsToggle = FluentTheme.CreateToggleCheckBox(null, true);
@@ -2725,8 +2815,8 @@ namespace WinBins.Views
             _liveWindowThumbnailsToggle.Unchecked += GlobalSetting_Changed;
             panel.Children.Add(CreateSettingsCard(
                 "\uE7FB",
-                "Live DWM window thumbnails",
-                "Show live Windows 11 preview thumbnails instead of a compact list when hovering over a Bin with open apps",
+                L.T("settings.thumbnails.title"),
+                L.T("settings.thumbnails.desc"),
                 _liveWindowThumbnailsToggle));
 
             _closeOnLaunchToggle = FluentTheme.CreateToggleCheckBox(null, true);
@@ -2734,8 +2824,8 @@ namespace WinBins.Views
             _closeOnLaunchToggle.Unchecked += GlobalSetting_Changed;
             panel.Children.Add(CreateSettingsCard(
                 "\uE8A7",
-                "Close popup after launching",
-                "Automatically dismiss the Bin flyout when you open an item. Turn off to keep the Bin open and on top across launches.",
+                L.T("settings.closeOnLaunch.title"),
+                L.T("settings.closeOnLaunch.desc"),
                 _closeOnLaunchToggle));
 
             _hideRunningAppsGlobalToggle = FluentTheme.CreateToggleCheckBox(null, false);
@@ -2743,8 +2833,8 @@ namespace WinBins.Views
             _hideRunningAppsGlobalToggle.Unchecked += GlobalSetting_Changed;
             panel.Children.Add(CreateSettingsCard(
                 "\uECAA",
-                "Keep open apps inside their Bin",
-                "Prevent apps in a Bin from appearing separately on the taskbar when opened",
+                L.T("settings.keepInBin.title"),
+                L.T("settings.keepInBin.desc"),
                 _hideRunningAppsGlobalToggle));
 
             _minimizeToTrayToggle = FluentTheme.CreateToggleCheckBox(null, true);
@@ -2752,8 +2842,8 @@ namespace WinBins.Views
             _minimizeToTrayToggle.Unchecked += GlobalSetting_Changed;
             panel.Children.Add(CreateSettingsCard(
                 "\uE75B",
-                "Keep running in system tray",
-                "Keep taskbar Bins active in the background when closing this window",
+                L.T("settings.minimizeToTray.title"),
+                L.T("settings.minimizeToTray.desc"),
                 _minimizeToTrayToggle));
 
             _startupToggle = FluentTheme.CreateToggleCheckBox(null, false);
@@ -2761,8 +2851,8 @@ namespace WinBins.Views
             _startupToggle.Unchecked += GlobalSetting_Changed;
             panel.Children.Add(CreateSettingsCard(
                 "\uE7E8",
-                "Launch at Windows startup",
-                "Start Bins silently in the system tray when you sign in",
+                L.T("settings.startup.title"),
+                L.T("settings.startup.desc"),
                 _startupToggle));
 
             _explorerContextMenuToggle = FluentTheme.CreateToggleCheckBox(null, false);
@@ -2770,8 +2860,8 @@ namespace WinBins.Views
             _explorerContextMenuToggle.Unchecked += GlobalSetting_Changed;
             panel.Children.Add(CreateSettingsCard(
                 "\uEC50",
-                "File Explorer \"Add to Bin\" context menu",
-                "Add a right-click menu entry in File Explorer to send any app, file, or folder directly to a Bin",
+                L.T("settings.explorerMenu.title"),
+                L.T("settings.explorerMenu.desc"),
                 _explorerContextMenuToggle));
 
             _showPinGuideToggle = FluentTheme.CreateToggleCheckBox(null, true);
@@ -2779,12 +2869,12 @@ namespace WinBins.Views
             _showPinGuideToggle.Unchecked += GlobalSetting_Changed;
             panel.Children.Add(CreateSettingsCard(
                 "\uE718",
-                "Show taskbar pinning guide",
-                "Show instructions for locking taskbar location and hiding hover previews when adding a Bin",
+                L.T("settings.pinGuide.title"),
+                L.T("settings.pinGuide.desc"),
                 _showPinGuideToggle));
 
             // --- BACKUP & SYNC ---
-            panel.Children.Add(CreateSettingsSectionHeader("Backup & Sync"));
+            panel.Children.Add(CreateSettingsSectionHeader(L.T("settings.section.backupSync")));
 
             // Backup & Restore card (2-row layout so buttons never squeeze the description text)
             var backupCard = new Border
@@ -2809,14 +2899,14 @@ namespace WinBins.Views
             var backupTextStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             backupTextStack.Children.Add(new TextBlock
             {
-                Text = "Backup & restore configuration",
+                Text = L.T("settings.backup.title"),
                 FontSize = 13.5,
                 Foreground = FluentTheme.TextPrimary,
                 TextWrapping = TextWrapping.Wrap
             });
             backupTextStack.Children.Add(new TextBlock
             {
-                Text = "Export all Bins, settings, and custom icons to a portable .bins archive, import a backup, or restore an automatic snapshot",
+                Text = L.T("settings.backup.desc"),
                 FontSize = 12,
                 Foreground = FluentTheme.TextMuted,
                 TextWrapping = TextWrapping.Wrap,
@@ -2831,17 +2921,17 @@ namespace WinBins.Views
                 Orientation = Orientation.Horizontal,
                 Margin = new Thickness(30, 0, 0, 0)
             };
-            var exportBinsBtn = FluentTheme.CreateButton("Export .bins...", padding: new Thickness(11, 6, 12, 6), iconGlyph: "\uEDE1");
+            var exportBinsBtn = FluentTheme.CreateButton(L.T("settings.backup.export"), padding: new Thickness(11, 6, 12, 6), iconGlyph: "\uEDE1");
             exportBinsBtn.Margin = new Thickness(0, 0, 8, 4);
             exportBinsBtn.Click += ExportBinsBackup_Click;
             backupButtons.Children.Add(exportBinsBtn);
 
-            var importBinsBtn = FluentTheme.CreateButton("Import .bins...", padding: new Thickness(11, 6, 12, 6), iconGlyph: "\uE896");
+            var importBinsBtn = FluentTheme.CreateButton(L.T("settings.backup.import"), padding: new Thickness(11, 6, 12, 6), iconGlyph: "\uE896");
             importBinsBtn.Margin = new Thickness(0, 0, 8, 4);
             importBinsBtn.Click += ImportBinsBackup_Click;
             backupButtons.Children.Add(importBinsBtn);
 
-            var autoBackupBtn = FluentTheme.CreateButton("Auto-backups...", padding: new Thickness(11, 6, 12, 6), iconGlyph: "\uE81C");
+            var autoBackupBtn = FluentTheme.CreateButton(L.T("settings.backup.autoBackups"), padding: new Thickness(11, 6, 12, 6), iconGlyph: "\uE81C");
             autoBackupBtn.Margin = new Thickness(0, 0, 0, 4);
             autoBackupBtn.ToolTip = "Restore one of the last 5 automatic configuration snapshots";
             autoBackupBtn.Click += RestoreAutoBackup_Click;
@@ -2874,7 +2964,7 @@ namespace WinBins.Views
             var syncTextStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             syncTextStack.Children.Add(new TextBlock
             {
-                Text = "Cloud sync folder (OneDrive / Dropbox)",
+                Text = L.T("settings.sync.title"),
                 FontSize = 13.5,
                 Foreground = FluentTheme.TextPrimary
             });
@@ -2891,7 +2981,7 @@ namespace WinBins.Views
             syncGrid.Children.Add(syncTextStack);
 
             var syncButtons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            var chooseSyncBtn = FluentTheme.CreateButton("Choose folder...", padding: new Thickness(11, 6, 12, 6), iconGlyph: "\uE8B7");
+            var chooseSyncBtn = FluentTheme.CreateButton(L.T("settings.sync.chooseFolder"), padding: new Thickness(11, 6, 12, 6), iconGlyph: "\uE8B7");
             chooseSyncBtn.Click += ChooseSyncFolder_Click;
             syncButtons.Children.Add(chooseSyncBtn);
 
@@ -3545,7 +3635,7 @@ namespace WinBins.Views
 
             panel.Children.Add(new TextBlock
             {
-                Text = "About Bins",
+                Text = L.T("nav.about"),
                 FontFamily = FluentTheme.DisplayFont,
                 FontSize = 22,
                 FontWeight = FontWeights.SemiBold,
@@ -3593,7 +3683,7 @@ namespace WinBins.Views
             var titleRow = new StackPanel { Orientation = Orientation.Horizontal };
             titleRow.Children.Add(new TextBlock
             {
-                Text = "Bins for Windows 11",
+                Text = L.T("app.fullName"),
                 FontFamily = FluentTheme.DisplayFont,
                 FontSize = 16,
                 FontWeight = FontWeights.SemiBold,
@@ -3621,7 +3711,7 @@ namespace WinBins.Views
 
             heroText.Children.Add(new TextBlock
             {
-                Text = "Group apps, folders, and shortcuts into clean customizable mosaic icons on the Windows 11 taskbar.",
+                Text = L.T("app.tagline"),
                 FontSize = 12.5,
                 Foreground = FluentTheme.TextMuted,
                 TextWrapping = TextWrapping.Wrap,
@@ -3636,7 +3726,7 @@ namespace WinBins.Views
                 VerticalAlignment = VerticalAlignment.Center
             };
 
-            var checkUpdateBtn = FluentTheme.CreateButton("Check for updates", padding: new Thickness(11, 6, 12, 6), iconGlyph: "\uE72C");
+            var checkUpdateBtn = FluentTheme.CreateButton(L.T("update.checkForUpdates"), padding: new Thickness(11, 6, 12, 6), iconGlyph: "\uE72C");
             checkUpdateBtn.Click += CheckForUpdates_Click;
             heroActions.Children.Add(checkUpdateBtn);
 
@@ -5371,16 +5461,16 @@ namespace WinBins.Views
             menu.PlacementTarget = btn;
             menu.Placement = PlacementMode.Bottom;
 
-            menu.Items.Add(FluentTheme.CreateMenuItem("Running / Pinned on Taskbar...", () => AddFromTaskbar_Click(null, null), iconGlyph: "\uE718"));
-            menu.Items.Add(FluentTheme.CreateMenuItem("Installed / Store App...", () => AddFromStartMenu_Click(null, null), iconGlyph: "\uE737"));
-            menu.Items.Add(FluentTheme.CreateMenuItem("App or Shortcut...", () => AddAppOrShortcut_Click(null, null), iconGlyph: "\uE7C3"));
-            menu.Items.Add(FluentTheme.CreateMenuItem("Folder...", () => AddFolder_Click(null, null), iconGlyph: "\uE8B7"));
-            menu.Items.Add(FluentTheme.CreateMenuItem("Website / URL...", () => AddUrl_Click(null, null), iconGlyph: "\uE774"));
-            menu.Items.Add(FluentTheme.CreateMenuItem("Quick Text Snippet...", () => AddSnippet_Click(), iconGlyph: "\uE8C8"));
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("bin.addMenu.taskbar"), () => AddFromTaskbar_Click(null, null), iconGlyph: "\uE718"));
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("bin.addMenu.installed"), () => AddFromStartMenu_Click(null, null), iconGlyph: "\uE737"));
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("bin.addMenu.appOrShortcut"), () => AddAppOrShortcut_Click(null, null), iconGlyph: "\uE7C3"));
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("bin.addMenu.folder"), () => AddFolder_Click(null, null), iconGlyph: "\uE8B7"));
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("bin.addMenu.url"), () => AddUrl_Click(null, null), iconGlyph: "\uE774"));
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("bin.addMenu.snippet"), () => AddSnippet_Click(), iconGlyph: "\uE8C8"));
             menu.Items.Add(BuildSubBinSubmenu());
             menu.Items.Add(FluentTheme.CreateMenuSeparator());
             menu.Items.Add(BuildSystemActionsSubmenu());
-            menu.Items.Add(FluentTheme.CreateMenuItem("Smart Live Folder...", () =>
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("bin.addMenu.liveFolder"), () =>
             {
                 SetFlyoutOptionsOpen(true);
             }, iconGlyph: "\uE8F4"));
@@ -6935,8 +7025,131 @@ namespace WinBins.Views
             e.Handled = true;
         }
 
+        private void ApplySavedWindowPlacement()
+        {
+            AppConfig cfg = _configService?.Current;
+            if (cfg == null)
+                return;
+
+            double vLeft = SystemParameters.VirtualScreenLeft;
+            double vTop = SystemParameters.VirtualScreenTop;
+            double vRight = vLeft + SystemParameters.VirtualScreenWidth;
+            double vBottom = vTop + SystemParameters.VirtualScreenHeight;
+
+            if (cfg.ManagerWindowWidth.HasValue &&
+                cfg.ManagerWindowHeight.HasValue &&
+                !double.IsNaN(cfg.ManagerWindowWidth.Value) &&
+                !double.IsInfinity(cfg.ManagerWindowWidth.Value) &&
+                !double.IsNaN(cfg.ManagerWindowHeight.Value) &&
+                !double.IsInfinity(cfg.ManagerWindowHeight.Value))
+            {
+                double maxW = Math.Max(MinWidth, SystemParameters.VirtualScreenWidth);
+                double maxH = Math.Max(MinHeight, SystemParameters.VirtualScreenHeight);
+                Width = Math.Max(MinWidth, Math.Min(maxW, cfg.ManagerWindowWidth.Value));
+                Height = Math.Max(MinHeight, Math.Min(maxH, cfg.ManagerWindowHeight.Value));
+            }
+
+            if (cfg.ManagerWindowLeft.HasValue &&
+                cfg.ManagerWindowTop.HasValue &&
+                !double.IsNaN(cfg.ManagerWindowLeft.Value) &&
+                !double.IsInfinity(cfg.ManagerWindowLeft.Value) &&
+                !double.IsNaN(cfg.ManagerWindowTop.Value) &&
+                !double.IsInfinity(cfg.ManagerWindowTop.Value))
+            {
+                double savedLeft = cfg.ManagerWindowLeft.Value;
+                double savedTop = cfg.ManagerWindowTop.Value;
+
+                // Ensure at least a 120x60 grabbable portion of the title bar is inside the current virtual screen
+                double minVisibleX = vLeft - Width + 120;
+                double maxVisibleX = vRight - 120;
+                double minVisibleY = vTop;
+                double maxVisibleY = vBottom - 60;
+
+                if (savedLeft >= minVisibleX && savedLeft <= maxVisibleX &&
+                    savedTop >= minVisibleY && savedTop <= maxVisibleY)
+                {
+                    WindowStartupLocation = WindowStartupLocation.Manual;
+                    Left = savedLeft;
+                    Top = savedTop;
+                }
+            }
+
+            if (cfg.ManagerWindowMaximized)
+            {
+                _pendingRestoreMaximized = true;
+                _wasMaximizedBeforeMinimize = true;
+            }
+        }
+
+        private void CaptureWindowPlacementToConfig(bool persistNow)
+        {
+            if (!_hasAppliedSavedPlacement || _isClosed)
+                return;
+
+            AppConfig cfg = _configService?.Current;
+            if (cfg == null)
+                return;
+
+            Rect bounds;
+            if (WindowState == WindowState.Normal)
+            {
+                double w = ActualWidth >= MinWidth ? ActualWidth : Width;
+                double h = ActualHeight >= MinHeight ? ActualHeight : Height;
+                bounds = new Rect(Left, Top, w, h);
+            }
+            else
+            {
+                bounds = RestoreBounds;
+            }
+
+            bool changed = false;
+            if (!bounds.IsEmpty &&
+                !double.IsNaN(bounds.Left) && !double.IsInfinity(bounds.Left) &&
+                !double.IsNaN(bounds.Top) && !double.IsInfinity(bounds.Top) &&
+                bounds.Width >= MinWidth && bounds.Height >= MinHeight)
+            {
+                double left = Math.Round(bounds.Left);
+                double top = Math.Round(bounds.Top);
+                double width = Math.Round(bounds.Width);
+                double height = Math.Round(bounds.Height);
+
+                if (cfg.ManagerWindowLeft != left ||
+                    cfg.ManagerWindowTop != top ||
+                    cfg.ManagerWindowWidth != width ||
+                    cfg.ManagerWindowHeight != height)
+                {
+                    cfg.ManagerWindowLeft = left;
+                    cfg.ManagerWindowTop = top;
+                    cfg.ManagerWindowWidth = width;
+                    cfg.ManagerWindowHeight = height;
+                    changed = true;
+                }
+            }
+
+            bool isMaximized = WindowState == WindowState.Maximized ||
+                               (WindowState == WindowState.Minimized && _wasMaximizedBeforeMinimize);
+            if (cfg.ManagerWindowMaximized != isMaximized)
+            {
+                cfg.ManagerWindowMaximized = isMaximized;
+                changed = true;
+            }
+
+            if (changed)
+            {
+                _windowPlacementDirty = true;
+            }
+
+            if (persistNow && _windowPlacementDirty)
+            {
+                _windowPlacementDirty = false;
+                _configService.Save(notify: false);
+            }
+        }
+
         private void MainWindow_Closing(object sender, System.ComponentModel.CancelEventArgs e)
         {
+            CaptureWindowPlacementToConfig(persistNow: true);
+
             if (_activePinGuideDialog != null)
             {
                 try { _activePinGuideDialog.Close(); } catch { }
@@ -6948,6 +7161,7 @@ namespace WinBins.Views
         {
             _isClosed = true;
             FluentTheme.ThemeChanged -= _themeChangedHandler;
+            LocalizationService.LanguageChanged -= _languageChangedHandler;
             _binsListPanel?.Children.Clear();
             _itemsListPanel?.Children.Clear();
             _profilesWrapPanel?.Children.Clear();

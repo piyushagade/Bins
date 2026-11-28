@@ -26,6 +26,7 @@ namespace WinBins.Services
         public string CustomSyncFolder { get; private set; }
 
         public bool IsUsingCustomSyncFolder => !string.IsNullOrWhiteSpace(CustomSyncFolder);
+        public bool IsFirstRun { get; private set; }
 
         public AppConfig Current { get; private set; }
 
@@ -188,6 +189,7 @@ namespace WinBins.Services
                         if (loaded != null)
                         {
                             loaded.EnsureDefaults();
+                            IsFirstRun = false;
                             Current = loaded;
                             if (Current.LaunchAtStartup)
                             {
@@ -203,6 +205,7 @@ namespace WinBins.Services
                 }
             }
 
+            IsFirstRun = true;
             Current = CreateDefaultStarterConfig();
             Save();
             return Current;

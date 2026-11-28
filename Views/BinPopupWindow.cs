@@ -1017,10 +1017,10 @@ namespace WinBins.Views
                 _sectionTabsScroll.Visibility = Visibility.Collapsed;
                 double emptyOuterTop = (anyHeader || hasFilter) ? 9 : outerSide;
                 _outerBorder.Padding = new Thickness(outerSide, emptyOuterTop, outerSide, outerSide);
-                _emptyTitleText.Text = hasLiveFolder ? "Folder is Empty" : "Empty Bin";
+                _emptyTitleText.Text = hasLiveFolder ? L.T("flyout.emptyFolder") : L.T("flyout.emptyTitle");
                 _emptySubText.Text = hasLiveFolder
                     ? (_currentBin.LiveFolderRecentMode ? "Windows Recent Items" : _currentBin.LiveFolderPath)
-                    : "Drop items here or right-click to add";
+                    : L.T("flyout.emptySubtitle");
                 _emptyStatePanel.Visibility = Visibility.Visible;
                 _gridScroll.Visibility = Visibility.Collapsed;
                 return;
@@ -1141,8 +1141,8 @@ namespace WinBins.Views
 
             if (matching.Count == 0)
             {
-                _emptyTitleText.Text = "No matching items";
-                _emptySubText.Text = hasFilter ? "Press Esc to clear filter" : "No items in this category";
+                _emptyTitleText.Text = L.T("flyout.noMatches");
+                _emptySubText.Text = hasFilter ? L.T("flyout.clearFilterHint") : L.T("flyout.noItemsInCategory");
                 _emptyStatePanel.Visibility = Visibility.Visible;
                 _gridScroll.Visibility = Visibility.Collapsed;
                 return;

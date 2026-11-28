@@ -232,6 +232,27 @@ namespace WinBins.Models
         [DataMember(Order = 33)]
         public bool ShelfBottomShowLabels { get; set; } = true;
 
+        [DataMember(Order = 34)]
+        public double? ManagerWindowLeft { get; set; }
+
+        [DataMember(Order = 35)]
+        public double? ManagerWindowTop { get; set; }
+
+        [DataMember(Order = 36)]
+        public double? ManagerWindowWidth { get; set; }
+
+        [DataMember(Order = 37)]
+        public double? ManagerWindowHeight { get; set; }
+
+        [DataMember(Order = 38)]
+        public bool ManagerWindowMaximized { get; set; } = false;
+
+        [DataMember(Order = 39)]
+        public string LanguageCode { get; set; } = "en";
+
+        [DataMember(Order = 40)]
+        public bool HasSelectedLanguage { get; set; } = false;
+
         public AppConfig()
         {
             SetFieldDefaults();
@@ -278,6 +299,13 @@ namespace WinBins.Models
             ShelfBottomIconSize = 20;
             ShelfBottomDensity = BinFlyoutDensity.Normal;
             ShelfBottomShowLabels = true;
+            ManagerWindowLeft = null;
+            ManagerWindowTop = null;
+            ManagerWindowWidth = null;
+            ManagerWindowHeight = null;
+            ManagerWindowMaximized = false;
+            LanguageCode = "en";
+            HasSelectedLanguage = false;
         }
 
         public void EnsureDefaults()
