@@ -3347,9 +3347,21 @@ namespace WinBins.Views
             {
                 new ReleaseNotesEntry
                 {
+                    Version = "v1.7.0",
+                    Headline = "Multi-Language UI, Fluent Tray Menu & Window Persistence",
+                    IsLatest = true,
+                    Highlights = new[]
+                    {
+                        "Added full multi-language UI (i18n) supporting English, German, Spanish, French, Hindi, Japanese, Korean, and Chinese, plus a first-run Language Picker dialog.",
+                        "Replaced the system tray context menu with a custom Windows 11 Fluent tray menu with live theme support.",
+                        "Added window placement persistence so Bins Manager remembers its size and position across launches."
+                    }
+                },
+                new ReleaseNotesEntry
+                {
                     Version = "v1.6.0",
                     Headline = "Cursor-Triggered Shelf Launcher",
-                    IsLatest = true,
+                    IsLatest = false,
                     Highlights = new[]
                     {
                         "Introduced Shelf — a cursor-triggered launcher menu that opens anywhere under your pointer via Middle-click / Mouse 4 / Mouse 5 (with optional Ctrl/Alt/Shift modifiers) or a global hotkey.",
