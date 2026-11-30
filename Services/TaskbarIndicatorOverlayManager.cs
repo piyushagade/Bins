@@ -39,7 +39,14 @@ namespace WinBins.Services
             new Dictionary<string, IndicatorSlotWindow>(StringComparer.OrdinalIgnoreCase);
 
         private readonly DispatcherTimer _fastWatchTimer;
+        private readonly DispatcherTimer _zOrderGuardTimer;
         private readonly DispatcherTimer _settleBurstTimer;
+        private readonly Win32Interop.WinEventDelegate _fgWinEventDelegate;
+        private readonly Win32Interop.WinEventDelegate _trayReorderWinEventDelegate;
+        private IntPtr _fgHook = IntPtr.Zero;
+        private IntPtr _trayReorderHook = IntPtr.Zero;
+        private IntPtr _cachedTrayHwnd = IntPtr.Zero;
+        private uint _cachedTrayPid;
         private int _settleBurstStepsRemaining;
         private bool _classRegistered;
         private int _lastRectRequestTick;
@@ -56,11 +63,46 @@ namespace WinBins.Services
             _runningAppsManager = runningAppsManager ?? throw new ArgumentNullException(nameof(runningAppsManager));
             _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
             _wndProcDelegate = OverlayWndProc;
+            _fgWinEventDelegate = OnForegroundChanged;
+            _trayReorderWinEventDelegate = OnTrayZOrderChanged;
 
             _runningAppsManager.RunningStateChanged += OnStateChanged;
             _taskbarManager.TaskbarButtonRectsUpdated += SyncIndicators;
             _taskbarManager.TaskbarPinStateChanged += OnStateChanged;
             FluentTheme.ThemeChanged += SyncIndicators;
+
+            // Immediately re-assert indicator Z-order whenever foreground changes (e.g. clicking the taskbar raises Shell_TrayWnd above topmost overlays)
+            try
+            {
+                _fgHook = Win32Interop.SetWinEventHook(
+                    Win32Interop.EVENT_SYSTEM_FOREGROUND,
+                    Win32Interop.EVENT_SYSTEM_FOREGROUND,
+                    IntPtr.Zero,
+                    _fgWinEventDelegate,
+                    0,
+                    0,
+                    Win32Interop.WINEVENT_OUTOFCONTEXT | Win32Interop.WINEVENT_SKIPOWNPROCESS);
+            }
+            catch
+            {
+                _fgHook = IntPtr.Zero;
+            }
+
+            EnsureTrayReorderHook();
+
+            // Ultra-lightweight (~2us) Z-order guard: only calls SetWindowPos if Shell_TrayWnd actually slipped above an indicator
+            _zOrderGuardTimer = new DispatcherTimer(DispatcherPriority.Input, _dispatcher)
+            {
+                Interval = TimeSpan.FromMilliseconds(50)
+            };
+            _zOrderGuardTimer.Tick += (_, __) =>
+            {
+                if (!_disposed && _overlays.Count > 0)
+                {
+                    EnsureOverlaysAboveTaskbar();
+                }
+            };
+            _zOrderGuardTimer.Start();
 
             // Fast post-animation settle burst timer (~130ms intervals across ~520ms) so centered taskbar slide animations
             // snap indicators right under their Bins as soon as icons settle.
@@ -99,6 +141,137 @@ namespace WinBins.Services
                 SyncIndicators();
             };
             _fastWatchTimer.Start();
+        }
+
+        private void OnForegroundChanged(
+            IntPtr hWinEventHook,
+            uint eventType,
+            IntPtr hwnd,
+            int idObject,
+            int idChild,
+            uint dwEventThread,
+            uint dwmsEventTime)
+        {
+            if (_disposed || _overlays.Count == 0)
+                return;
+
+            // Re-assert topmost immediately (and once more after taskbar Z-order settles ~45ms later)
+            ReassertAllOverlaysTopmost();
+            _dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+            {
+                if (!_disposed && _overlays.Count > 0)
+                {
+                    SyncIndicators();
+                }
+            }));
+        }
+
+        private void EnsureTrayReorderHook(IntPtr knownTrayHwnd = default)
+        {
+            IntPtr trayHwnd = knownTrayHwnd != IntPtr.Zero
+                ? knownTrayHwnd
+                : Win32Interop.FindWindowExW(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null);
+            if (trayHwnd == IntPtr.Zero)
+                return;
+
+            Win32Interop.GetWindowThreadProcessId(trayHwnd, out uint trayPid);
+            if (trayPid == 0)
+                return;
+
+            _cachedTrayHwnd = trayHwnd;
+            if (_trayReorderHook != IntPtr.Zero && _cachedTrayPid == trayPid)
+                return;
+
+            if (_trayReorderHook != IntPtr.Zero)
+            {
+                try { Win32Interop.UnhookWinEvent(_trayReorderHook); } catch { }
+                _trayReorderHook = IntPtr.Zero;
+            }
+
+            _cachedTrayPid = trayPid;
+            try
+            {
+                _trayReorderHook = Win32Interop.SetWinEventHook(
+                    Win32Interop.EVENT_OBJECT_REORDER,
+                    Win32Interop.EVENT_OBJECT_REORDER,
+                    IntPtr.Zero,
+                    _trayReorderWinEventDelegate,
+                    trayPid,
+                    0,
+                    Win32Interop.WINEVENT_OUTOFCONTEXT | Win32Interop.WINEVENT_SKIPOWNPROCESS);
+            }
+            catch
+            {
+                _trayReorderHook = IntPtr.Zero;
+            }
+        }
+
+        private void OnTrayZOrderChanged(
+            IntPtr hWinEventHook,
+            uint eventType,
+            IntPtr hwnd,
+            int idObject,
+            int idChild,
+            uint dwEventThread,
+            uint dwmsEventTime)
+        {
+            if (_disposed || _overlays.Count == 0)
+                return;
+
+            EnsureOverlaysAboveTaskbar();
+        }
+
+        private void EnsureOverlaysAboveTaskbar()
+        {
+            IntPtr trayHwnd = _cachedTrayHwnd;
+            if (trayHwnd == IntPtr.Zero || !Win32Interop.IsWindow(trayHwnd))
+            {
+                trayHwnd = Win32Interop.FindWindowExW(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null);
+                if (trayHwnd == IntPtr.Zero)
+                    return;
+                EnsureTrayReorderHook(trayHwnd);
+            }
+
+            const uint flags = Win32Interop.SWP_NOSIZE | Win32Interop.SWP_NOMOVE | Win32Interop.SWP_NOACTIVATE | 0x0200 /* SWP_NOOWNERZORDER */;
+            foreach (IndicatorSlotWindow slot in _overlays.Values)
+            {
+                if (!slot.IsShown || slot.Hwnd == IntPtr.Zero || !Win32Interop.IsWindow(slot.Hwnd))
+                    continue;
+
+                if (IsWindowBelowTarget(slot.Hwnd, trayHwnd))
+                {
+                    Win32Interop.SetWindowPos(slot.Hwnd, Win32Interop.HWND_TOPMOST, 0, 0, 0, 0, flags);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Walks upward (toward higher Z-order) from <paramref name="hwnd"/>; returns true if <paramref name="targetHwnd"/>
+        /// sits above it in Z-order (meaning Shell_TrayWnd slipped on top of our indicator overlay).
+        /// </summary>
+        private static bool IsWindowBelowTarget(IntPtr hwnd, IntPtr targetHwnd)
+        {
+            IntPtr cur = Win32Interop.GetWindow(hwnd, Win32Interop.GW_HWNDPREV);
+            int guard = 0;
+            while (cur != IntPtr.Zero && guard++ < 24)
+            {
+                if (cur == targetHwnd)
+                    return true;
+                cur = Win32Interop.GetWindow(cur, Win32Interop.GW_HWNDPREV);
+            }
+            return false;
+        }
+
+        private void ReassertAllOverlaysTopmost()
+        {
+            const uint flags = Win32Interop.SWP_NOSIZE | Win32Interop.SWP_NOMOVE | Win32Interop.SWP_NOACTIVATE | 0x0200 /* SWP_NOOWNERZORDER */;
+            foreach (IndicatorSlotWindow slot in _overlays.Values)
+            {
+                if (slot.IsShown && slot.Hwnd != IntPtr.Zero && Win32Interop.IsWindow(slot.Hwnd))
+                {
+                    Win32Interop.SetWindowPos(slot.Hwnd, Win32Interop.HWND_TOPMOST, 0, 0, 0, 0, flags);
+                }
+            }
         }
 
         public void NotifyTaskbarLayoutShifted()
@@ -223,6 +396,11 @@ namespace WinBins.Services
                         btnRect.Width < 16 || btnRect.Height < 16)
                     {
                         needRectRefresh = true;
+                        // Keep any existing overlay visible at its last known position during a transient UIA hiccup
+                        if (_overlays.ContainsKey(bin.Id))
+                        {
+                            activeIdsWithOpenApps.Add(bin.Id);
+                        }
                         continue;
                     }
 
@@ -233,7 +411,7 @@ namespace WinBins.Services
                 if (needRectRefresh)
                 {
                     int now = Environment.TickCount;
-                    if (Math.Abs(now - _lastRectRequestTick) > 10000)
+                    if (Math.Abs(now - _lastRectRequestTick) > 2000)
                     {
                         _lastRectRequestTick = now;
                         _taskbarManager.RequestButtonRectRefresh();
@@ -343,7 +521,7 @@ namespace WinBins.Services
                 slot.LastSignature = signature;
             }
 
-            if (!slot.IsShown)
+            if (!slot.IsShown || !Win32Interop.IsWindowVisible(slot.Hwnd))
             {
                 Win32Interop.ShowWindow(slot.Hwnd, Win32Interop.SW_SHOWNOACTIVATE);
                 slot.IsShown = true;
@@ -357,7 +535,7 @@ namespace WinBins.Services
                 0,
                 0,
                 0,
-                Win32Interop.SWP_NOSIZE | 0x0002 /* SWP_NOMOVE */ | Win32Interop.SWP_NOACTIVATE);
+                Win32Interop.SWP_NOSIZE | Win32Interop.SWP_NOMOVE | Win32Interop.SWP_NOACTIVATE | 0x0200 /* SWP_NOOWNERZORDER */);
         }
 
         public static Bitmap RenderIndicatorStripBitmap(
@@ -553,6 +731,17 @@ namespace WinBins.Services
                 return;
 
             _disposed = true;
+            if (_fgHook != IntPtr.Zero)
+            {
+                try { Win32Interop.UnhookWinEvent(_fgHook); } catch { }
+                _fgHook = IntPtr.Zero;
+            }
+            if (_trayReorderHook != IntPtr.Zero)
+            {
+                try { Win32Interop.UnhookWinEvent(_trayReorderHook); } catch { }
+                _trayReorderHook = IntPtr.Zero;
+            }
+            try { _zOrderGuardTimer?.Stop(); } catch { }
             try { _fastWatchTimer?.Stop(); } catch { }
             try { _settleBurstTimer?.Stop(); } catch { }
             _runningAppsManager.RunningStateChanged -= OnStateChanged;

@@ -785,12 +785,31 @@ namespace WinBins.Services
                         activeBinIds,
                         out Dictionary<string, System.Windows.Rect> rects,
                         out Dictionary<string, AutomationElement> elements);
-                    if (rects != null)
+                    if (rects != null && rects.Count > 0)
                     {
+                        var activeSet = new HashSet<string>(activeBinIds, StringComparer.OrdinalIgnoreCase);
                         lock (_buttonRectsLock)
                         {
-                            _cachedButtonRects = rects;
-                            _cachedButtonElements = elements ?? new Dictionary<string, AutomationElement>(StringComparer.OrdinalIgnoreCase);
+                            // Merge newly discovered rects rather than wiping the cache on partial/transient UIA scans
+                            foreach (var kv in rects)
+                            {
+                                _cachedButtonRects[kv.Key] = kv.Value;
+                            }
+                            if (elements != null)
+                            {
+                                foreach (var kv in elements)
+                                {
+                                    _cachedButtonElements[kv.Key] = kv.Value;
+                                }
+                            }
+                            foreach (string existingId in _cachedButtonRects.Keys.ToList())
+                            {
+                                if (!activeSet.Contains(existingId))
+                                {
+                                    _cachedButtonRects.Remove(existingId);
+                                    _cachedButtonElements.Remove(existingId);
+                                }
+                            }
                             _lastButtonRectScanTick = Environment.TickCount;
                         }
                     }
@@ -826,12 +845,21 @@ namespace WinBins.Services
                     activeBinIds,
                     out Dictionary<string, System.Windows.Rect> rects,
                     out Dictionary<string, AutomationElement> elements);
-                if (rects != null)
+                if (rects != null && rects.Count > 0)
                 {
                     lock (_buttonRectsLock)
                     {
-                        _cachedButtonRects = rects;
-                        _cachedButtonElements = elements ?? new Dictionary<string, AutomationElement>(StringComparer.OrdinalIgnoreCase);
+                        foreach (var kv in rects)
+                        {
+                            _cachedButtonRects[kv.Key] = kv.Value;
+                        }
+                        if (elements != null)
+                        {
+                            foreach (var kv in elements)
+                            {
+                                _cachedButtonElements[kv.Key] = kv.Value;
+                            }
+                        }
                         _lastButtonRectScanTick = Environment.TickCount;
                     }
                 }

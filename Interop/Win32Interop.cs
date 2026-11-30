@@ -120,7 +120,9 @@ namespace WinBins.Interop
         public const uint EVENT_SYSTEM_SWITCHEND = 0x0015;
         public const uint EVENT_SYSTEM_MINIMIZEEND = 0x0017;
         public const uint EVENT_OBJECT_SHOW = 0x8002;
+        public const uint EVENT_OBJECT_REORDER = 0x8004;
         public const uint EVENT_OBJECT_UNCLOAKED = 0x8018;
+        public const uint GW_HWNDPREV = 3;
         public const uint WINEVENT_OUTOFCONTEXT = 0x0000;
         public const uint WINEVENT_SKIPOWNPROCESS = 0x0002;
         public const int OBJID_WINDOW = 0;
@@ -1049,7 +1051,10 @@ namespace WinBins.Interop
                                 if (!string.Equals(cls, "Progman", StringComparison.OrdinalIgnoreCase) &&
                                     !string.Equals(cls, "WorkerW", StringComparison.OrdinalIgnoreCase) &&
                                     !string.Equals(cls, "Shell_TrayWnd", StringComparison.OrdinalIgnoreCase) &&
-                                    !string.Equals(cls, "Shell_SecondaryTrayWnd", StringComparison.OrdinalIgnoreCase))
+                                    !string.Equals(cls, "Shell_SecondaryTrayWnd", StringComparison.OrdinalIgnoreCase) &&
+                                    !string.Equals(cls, "Windows.UI.Core.CoreWindow", StringComparison.OrdinalIgnoreCase) &&
+                                    !string.Equals(cls, "XamlExplorerHostIslandWindow", StringComparison.OrdinalIgnoreCase) &&
+                                    !string.Equals(cls, "TopLevelWindowForOverflowXamlIsland", StringComparison.OrdinalIgnoreCase))
                                 {
                                     return true;
                                 }
