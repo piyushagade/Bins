@@ -3347,9 +3347,19 @@ namespace WinBins.Views
             {
                 new ReleaseNotesEntry
                 {
+                    Version = "v1.7.1",
+                    Headline = "Rock-Solid Taskbar Running Indicators",
+                    IsLatest = true,
+                    Highlights = new[]
+                    {
+                        "Fixed intermittent taskbar running-app indicator dropouts via improved UIA taskbar rect merging, Z-order hooks/guards, and Windows 11 XAML shell window exclusions."
+                    }
+                },
+                new ReleaseNotesEntry
+                {
                     Version = "v1.7.0",
                     Headline = "Multi-Language UI, Fluent Tray Menu & Window Persistence",
-                    IsLatest = true,
+                    IsLatest = false,
                     Highlights = new[]
                     {
                         "Added full multi-language UI (i18n) supporting English, German, Spanish, French, Hindi, Japanese, Korean, and Chinese, plus a first-run Language Picker dialog.",
