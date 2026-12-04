@@ -97,6 +97,9 @@ namespace WinBins.Services
         private DispatcherTimer _switcherEndTimer;
         private bool _switcherRestoreActive;
         private int _switcherLastActivityTick;
+        private bool _lWinHeld;
+        private bool _rWinHeld;
+        private bool _altHeld;
         private IntPtr _lastNotifiedFgHwnd = IntPtr.Zero;
         private bool _disposed;
 
@@ -212,6 +215,9 @@ namespace WinBins.Services
             {
                 try { Win32Interop.UnhookWindowsHookEx(_keyboardHook); } catch { }
                 _keyboardHook = IntPtr.Zero;
+                _lWinHeld = false;
+                _rWinHeld = false;
+                _altHeld = false;
             }
         }
 
@@ -220,13 +226,11 @@ namespace WinBins.Services
             return (Win32Interop.GetAsyncKeyState(vk) & 0x8000) != 0;
         }
 
-        private static bool IsAltOrWinKeyDown()
+        private bool IsAltOrWinKeyDown()
         {
-            return IsKeyDown(Win32Interop.VK_MENU) ||
-                   IsKeyDown(Win32Interop.VK_LMENU) ||
-                   IsKeyDown(Win32Interop.VK_RMENU) ||
-                   IsKeyDown(Win32Interop.VK_LWIN) ||
-                   IsKeyDown(Win32Interop.VK_RWIN);
+            bool altNow = _altHeld && (IsKeyDown(Win32Interop.VK_MENU) || IsKeyDown(Win32Interop.VK_LMENU) || IsKeyDown(Win32Interop.VK_RMENU));
+            bool winNow = (_lWinHeld && IsKeyDown(Win32Interop.VK_LWIN)) || (_rWinHeld && IsKeyDown(Win32Interop.VK_RWIN));
+            return altNow || winNow;
         }
 
         private static bool IsTaskSwitcherWindow(IntPtr hwnd)
@@ -267,15 +271,23 @@ namespace WinBins.Services
 
                     if (msg == Win32Interop.WM_KEYDOWN || msg == Win32Interop.WM_SYSKEYDOWN)
                     {
+                        if (vk == Win32Interop.VK_LWIN) _lWinHeld = true;
+                        else if (vk == Win32Interop.VK_RWIN) _rWinHeld = true;
+                        else if (vk == Win32Interop.VK_MENU || vk == Win32Interop.VK_LMENU || vk == Win32Interop.VK_RMENU) _altHeld = true;
+
                         if (vk == Win32Interop.VK_TAB && _hiddenHwnds.Count > 0)
                         {
-                            bool altDown = (kbd.flags & Win32Interop.LLKHF_ALTDOWN) != 0 ||
-                                           IsKeyDown(Win32Interop.VK_MENU) ||
-                                           IsKeyDown(Win32Interop.VK_LMENU) ||
-                                           IsKeyDown(Win32Interop.VK_RMENU);
-                            bool winDown = IsKeyDown(Win32Interop.VK_LWIN) || IsKeyDown(Win32Interop.VK_RWIN);
+                            // Kernel-stamped LLKHF_ALTDOWN on WM_SYSKEYDOWN is authoritative for real Alt+Tab;
+                            // never fall back to GetAsyncKeyState alone, which can carry stale modifier bits on plain Tab.
+                            bool ctrlDown = IsKeyDown(0x11 /* VK_CONTROL */);
+                            bool isAltTab = msg == Win32Interop.WM_SYSKEYDOWN &&
+                                            (kbd.flags & Win32Interop.LLKHF_ALTDOWN) != 0 &&
+                                            !ctrlDown;
+                            bool isWinTab = !ctrlDown &&
+                                            ((_lWinHeld && IsKeyDown(Win32Interop.VK_LWIN)) ||
+                                             (_rWinHeld && IsKeyDown(Win32Interop.VK_RWIN)));
 
-                            if (altDown || winDown)
+                            if (isAltTab || isWinTab)
                             {
                                 // Synchronously re-register hidden binned windows before Windows processes Tab
                                 // so XAML Alt+Tab / Win+Tab includes all open binned apps in proper MRU order.
@@ -285,6 +297,10 @@ namespace WinBins.Services
                     }
                     else if (msg == Win32Interop.WM_KEYUP || msg == Win32Interop.WM_SYSKEYUP)
                     {
+                        if (vk == Win32Interop.VK_LWIN) _lWinHeld = false;
+                        else if (vk == Win32Interop.VK_RWIN) _rWinHeld = false;
+                        else if (vk == Win32Interop.VK_MENU || vk == Win32Interop.VK_LMENU || vk == Win32Interop.VK_RMENU) _altHeld = false;
+
                         if (_switcherRestoreActive &&
                             (vk == Win32Interop.VK_MENU ||
                              vk == Win32Interop.VK_LMENU ||

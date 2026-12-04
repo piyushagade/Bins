@@ -3370,9 +3370,19 @@ namespace WinBins.Views
             {
                 new ReleaseNotesEntry
                 {
+                    Version = "v1.7.6",
+                    Headline = "Reliable Alt+Tab / Win+Tab Detection",
+                    IsLatest = true,
+                    Highlights = new[]
+                    {
+                        "Fixed false Alt+Tab / Win+Tab switcher restores on plain Tab presses when 'Keep open apps inside their Bin' is enabled, using authoritative kernel modifier flags and explicit key-hold tracking."
+                    }
+                },
+                new ReleaseNotesEntry
+                {
                     Version = "v1.7.5",
                     Headline = "Polish Language Support (Polski)",
-                    IsLatest = true,
+                    IsLatest = false,
                     Highlights = new[]
                     {
                         "Added full Polish (Polski) UI localization, expanding Bins to 9 built-in languages selectable from Settings and the first-run Language Picker."
