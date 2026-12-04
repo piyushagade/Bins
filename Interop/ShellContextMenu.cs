@@ -17,15 +17,20 @@ namespace WinBins.Interop
 
         private const uint CMF_NORMAL = 0x00000000;
         private const uint CMF_EXPLORE = 0x00000004;
+        private const uint CMF_CANRENAME = 0x00000010;
         private const uint CMF_EXTENDEDVERBS = 0x00000100;
+
+        private const uint GCS_VERBW = 0x00000004;
 
         private const uint TPM_RETURNCMD = 0x0100;
         private const uint TPM_RIGHTBUTTON = 0x0002;
 
         private const uint CMIC_MASK_UNICODE = 0x00004000;
+        private const uint CMIC_MASK_ASYNCOK = 0x00100000;
         private const uint CMIC_MASK_PTINVOKE = 0x20000000;
         private const int SW_SHOWNORMAL = 1;
 
+        private const int WM_NULL = 0x0000;
         private const int WM_INITMENUPOPUP = 0x0117;
         private const int WM_DRAWITEM = 0x002B;
         private const int WM_MEASUREITEM = 0x002C;
@@ -169,6 +174,86 @@ namespace WinBins.Interop
         [DllImport("user32.dll")]
         private static extern bool GetCursorPos(out POINT lpPoint);
 
+        [DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        private static extern bool PostMessage(IntPtr hWnd, int Msg, IntPtr wParam, IntPtr lParam);
+
+        [DllImport("uxtheme.dll", EntryPoint = "#135")]
+        private static extern int SetPreferredAppMode(int preferredAppMode);
+
+        [DllImport("uxtheme.dll", EntryPoint = "#136")]
+        private static extern void FlushMenuThemes();
+
+        private static void ApplyMenuTheme()
+        {
+            try
+            {
+                // 2 = ForceDark, 3 = ForceLight
+                bool dark = !Views.FluentTheme.IsWindowsAppLightMode();
+                SetPreferredAppMode(dark ? 2 : 3);
+                FlushMenuThemes();
+            }
+            catch
+            {
+            }
+        }
+
+        private static string TryGetCommandVerb(IContextMenu contextMenu, uint verbId)
+        {
+            IntPtr buffer = IntPtr.Zero;
+            try
+            {
+                const int maxChars = 256;
+                buffer = Marshal.AllocHGlobal(maxChars * 2);
+                int hr = contextMenu.GetCommandString((UIntPtr)verbId, GCS_VERBW, IntPtr.Zero, buffer, maxChars);
+                if (hr == 0)
+                {
+                    return Marshal.PtrToStringUni(buffer);
+                }
+            }
+            catch
+            {
+            }
+            finally
+            {
+                if (buffer != IntPtr.Zero)
+                    Marshal.FreeHGlobal(buffer);
+            }
+            return null;
+        }
+
+        private static void HandleRenameVerb(Window owner, string fullPath)
+        {
+            bool isDir = Directory.Exists(fullPath);
+            string currentName = Path.GetFileName(fullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            string parentDir = Path.GetDirectoryName(fullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            if (string.IsNullOrEmpty(parentDir) || string.IsNullOrEmpty(currentName))
+                return;
+
+            var dlg = new Views.RenameDialogWindow(
+                isDir ? "Rename Folder" : "Rename File",
+                "Enter a new name:",
+                currentName)
+            {
+                Owner = owner
+            };
+
+            if (dlg.ShowDialog() != true)
+                return;
+
+            string newName = (dlg.ResultText ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(newName) || string.Equals(newName, currentName, StringComparison.Ordinal))
+                return;
+
+            string destPath = Path.Combine(parentDir, newName);
+            if (isDir)
+                Directory.Move(fullPath, destPath);
+            else
+                File.Move(fullPath, destPath);
+        }
+
         public static bool ShowAtCursor(Window owner, string fullPath, bool extendedVerbs = false)
         {
             if (!GetCursorPos(out POINT pt))
@@ -223,13 +308,15 @@ namespace WinBins.Interop
                 if (hMenu == IntPtr.Zero)
                     return false;
 
-                uint flags = CMF_NORMAL | CMF_EXPLORE;
+                uint flags = CMF_NORMAL | CMF_EXPLORE | CMF_CANRENAME;
                 if (extendedVerbs)
                     flags |= CMF_EXTENDEDVERBS;
 
                 hr = contextMenu.QueryContextMenu(hMenu, 0, CMD_FIRST, CMD_LAST, flags);
                 if (hr < 0)
                     return false;
+
+                ApplyMenuTheme();
 
                 if (hwndSource != null && (contextMenu3 != null || contextMenu2 != null))
                 {
@@ -259,15 +346,26 @@ namespace WinBins.Interop
                     hwndSource.AddHook(hook);
                 }
 
+                // Win32 requirement: owner must be foreground before TrackPopupMenuEx and receive WM_NULL after
+                SetForegroundWindow(hwnd);
                 uint selected = TrackPopupMenuEx(hMenu, TPM_RETURNCMD | TPM_RIGHTBUTTON, screenX, screenY, hwnd, IntPtr.Zero);
+                PostMessage(hwnd, WM_NULL, IntPtr.Zero, IntPtr.Zero);
+
                 if (selected < CMD_FIRST)
                     return false;
 
                 uint verbId = selected - CMD_FIRST;
+                string verb = TryGetCommandVerb(contextMenu, verbId);
+                if (string.Equals(verb, "rename", StringComparison.OrdinalIgnoreCase))
+                {
+                    HandleRenameVerb(owner, fullPath);
+                    return true;
+                }
+
                 var ici = new CMINVOKECOMMANDINFOEX
                 {
                     cbSize = Marshal.SizeOf(typeof(CMINVOKECOMMANDINFOEX)),
-                    fMask = CMIC_MASK_UNICODE | CMIC_MASK_PTINVOKE,
+                    fMask = CMIC_MASK_UNICODE | CMIC_MASK_ASYNCOK | CMIC_MASK_PTINVOKE,
                     hwnd = hwnd,
                     lpVerb = (IntPtr)verbId,
                     lpVerbW = (IntPtr)verbId,

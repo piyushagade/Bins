@@ -3370,9 +3370,20 @@ namespace WinBins.Views
             {
                 new ReleaseNotesEntry
                 {
+                    Version = "v1.7.3",
+                    Headline = "Dark-Themed Shell Context Menu & Inline Rename",
+                    IsLatest = true,
+                    Highlights = new[]
+                    {
+                        "Native Windows Explorer shell context menus in Shelf and Bin flyouts now follow Windows Dark / Light mode automatically.",
+                        "Added inline Rename support directly from the shell context menu alongside improved Win32 menu focus, dismissal, and async command invocation."
+                    }
+                },
+                new ReleaseNotesEntry
+                {
                     Version = "v1.7.2",
                     Headline = "Native Shell Context Menu, Custom Commands & PiP Filtering",
-                    IsLatest = true,
+                    IsLatest = false,
                     Highlights = new[]
                     {
                         "Added native Windows Explorer shell right-click context menu (IContextMenu) support for files and folders directly inside Shelf and Bin flyouts.",

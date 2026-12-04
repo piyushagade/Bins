@@ -1226,10 +1226,12 @@ namespace WinBins.Views
                     {
                         openingShellMenu = true;
                         _isShowingContextMenu = true;
-                        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
+                        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
                         {
                             try
                             {
+                                if (!IsVisible) return;
+                                Activate();
                                 ShellContextMenu.ShowAtCursor(this, targetExpanded, extended);
                             }
                             finally

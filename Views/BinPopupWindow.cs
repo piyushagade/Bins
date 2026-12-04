@@ -2753,10 +2753,12 @@ namespace WinBins.Views
                         menu.Items.Add(FluentTheme.CreateMenuItem("Show more options", () =>
                         {
                             _suppressDeactivateClose = true;
-                            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
+                            Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
                             {
                                 try
                                 {
+                                    if (!IsVisible) return;
+                                    Activate();
                                     ShellContextMenu.ShowAtCursor(this, expandedTarget);
                                 }
                                 finally
