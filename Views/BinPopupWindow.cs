@@ -2659,7 +2659,7 @@ namespace WinBins.Views
                         {
                             IntPtr targetHwnd = win.Hwnd;
                             string rawTitle = string.IsNullOrWhiteSpace(win.Title) ? item.Name : win.Title.Trim();
-                            string shortTitle = rawTitle.Length > 38 ? rawTitle.Substring(0, 35) + "..." : rawTitle;
+                            string shortTitle = rawTitle.Length > 22 ? rawTitle.Substring(0, 19) + "..." : rawTitle;
                             menu.Items.Add(FluentTheme.CreateMenuItem($"Switch to: {shortTitle}", () =>
                             {
                                 HidePopup();
@@ -2673,7 +2673,27 @@ namespace WinBins.Views
                         HidePopup();
                         LauncherService.LaunchItem(item);
                     }, iconGlyph: "\uE8A7"));
+                }
+                else
+                {
+                    menu.Items.Add(FluentTheme.CreateMenuItem("Open", () =>
+                    {
+                        HidePopup();
+                        LauncherService.LaunchItem(item);
+                    }, iconGlyph: "\uE8A7"));
+                }
 
+                if (item.Kind != BinItemKind.Folder && !isPackaged && !isSystemCmd)
+                {
+                    menu.Items.Add(FluentTheme.CreateMenuItem("Run as administrator", () =>
+                    {
+                        HidePopup();
+                        LauncherService.LaunchItem(item, runAsAdmin: true);
+                    }, iconGlyph: "\uE7EF"));
+                }
+
+                if (liveWindows.Count > 0)
+                {
                     string closeLabel = liveWindows.Count == 1 ? "Close window" : $"Close all {liveWindows.Count} windows";
                     menu.Items.Add(FluentTheme.CreateMenuItem(closeLabel, () =>
                     {
@@ -2685,15 +2705,7 @@ namespace WinBins.Views
                         {
                             if (IsVisible) RebuildContent();
                         }), DispatcherPriority.Background);
-                    }, isDanger: true, iconGlyph: "\uE711"));
-                }
-                else
-                {
-                    menu.Items.Add(FluentTheme.CreateMenuItem("Open", () =>
-                    {
-                        HidePopup();
-                        LauncherService.LaunchItem(item);
-                    }, iconGlyph: "\uE8A7"));
+                    }, iconGlyph: "\uE711"));
                 }
 
                 if (isRecycleBin)
@@ -2723,20 +2735,18 @@ namespace WinBins.Views
                     menu.Items.Add(emptyRbItem);
                 }
 
-                if (item.Kind != BinItemKind.Folder && !isPackaged && !isSystemCmd)
-                {
-                    menu.Items.Add(FluentTheme.CreateMenuItem("Run as administrator", () =>
-                    {
-                        HidePopup();
-                        LauncherService.LaunchItem(item, runAsAdmin: true);
-                    }, iconGlyph: "\uE7EF"));
-                }
-
                 if (!isPackaged && !isSystemCmd)
                 {
                     string expandedTarget = Environment.ExpandEnvironmentVariables(item.TargetPath ?? string.Empty);
                     bool isFolderTarget = item.Kind == BinItemKind.Folder ||
                                           (!string.IsNullOrWhiteSpace(expandedTarget) && Directory.Exists(expandedTarget));
+                    bool hasShellTarget = !string.IsNullOrWhiteSpace(expandedTarget) &&
+                                          (File.Exists(expandedTarget) || Directory.Exists(expandedTarget));
+
+                    if (!isFolderTarget || hasShellTarget)
+                    {
+                        menu.Items.Add(FluentTheme.CreateMenuSeparator());
+                    }
 
                     if (!isFolderTarget)
                     {
@@ -2747,8 +2757,7 @@ namespace WinBins.Views
                         }, iconGlyph: "\uE8B7"));
                     }
 
-                    if (!string.IsNullOrWhiteSpace(expandedTarget) &&
-                        (File.Exists(expandedTarget) || Directory.Exists(expandedTarget)))
+                    if (hasShellTarget)
                     {
                         menu.Items.Add(FluentTheme.CreateMenuItem("Show more options", () =>
                         {
@@ -2776,28 +2785,6 @@ namespace WinBins.Views
             }
 
             menu.Items.Add(FluentTheme.CreateMenuSeparator());
-
-            menu.Items.Add(FluentTheme.CreateMenuItem("Properties...", () =>
-            {
-                _suppressDeactivateClose = true;
-                try
-                {
-                    var existingSecs = _currentBin?.Items?.Select(i => i?.Section).Where(s => !string.IsNullOrWhiteSpace(s));
-                    var dlg = new ItemPropertiesDialogWindow(item, existingSecs) { Owner = this };
-                    if (dlg.ShowDialog() == true && _currentBin != null)
-                    {
-                        _currentBin.IconRevision++;
-                        _configService.Save(notify: false);
-                        RebuildContent();
-                        _onBinModified?.Invoke(_currentBin);
-                    }
-                }
-                finally
-                {
-                    _suppressDeactivateClose = false;
-                    if (IsVisible) Activate();
-                }
-            }, iconGlyph: "\uE946"));
 
             // Category / Tab quick submenu
             var catMenu = new MenuItem
@@ -2857,66 +2844,6 @@ namespace WinBins.Views
             }
             menu.Items.Add(catMenu);
 
-            menu.Items.Add(FluentTheme.CreateMenuItem("Rename...", () =>
-            {
-                _suppressDeactivateClose = true;
-                try
-                {
-                    var dlg = new RenameDialogWindow(
-                        "Rename Item",
-                        "Display name in Bins (original file or shortcut is unchanged):",
-                        item.Name)
-                    {
-                        Owner = this
-                    };
-                    if (dlg.ShowDialog() == true)
-                    {
-                        item.Name = dlg.ResultText;
-                        _configService.Save(notify: false);
-                        RebuildContent();
-                        _onBinModified?.Invoke(_currentBin);
-                    }
-                }
-                finally
-                {
-                    _suppressDeactivateClose = false;
-                    Activate();
-                }
-            }, iconGlyph: "\uE70F"));
-
-            menu.Items.Add(FluentTheme.CreateMenuItem("Change icon...", () =>
-            {
-                _suppressDeactivateClose = true;
-                try
-                {
-                    var picker = new IconPickerWindow(
-                        _iconService,
-                        item.CustomIconPath,
-                        item.CustomIconIndex,
-                        allowClear: !string.IsNullOrWhiteSpace(item.CustomIconPath),
-                        dialogTitle: $"Choose Icon — {item.Name}",
-                        clearButtonLabel: "Reset Default Icon",
-                        clearButtonGlyph: "\uE777")
-                    {
-                        Owner = this
-                    };
-                    if (picker.ShowDialog() == true && _currentBin != null)
-                    {
-                        item.CustomIconPath = picker.SelectedIconPath ?? string.Empty;
-                        item.CustomIconIndex = picker.SelectedIconIndex;
-                        _currentBin.IconRevision++;
-                        _configService.Save(notify: false);
-                        RebuildContent();
-                        _onBinModified?.Invoke(_currentBin);
-                    }
-                }
-                finally
-                {
-                    _suppressDeactivateClose = false;
-                    Activate();
-                }
-            }, iconGlyph: "\uEB9F"));
-
             if (!string.IsNullOrWhiteSpace(item.CustomIconPath))
             {
                 menu.Items.Add(FluentTheme.CreateMenuItem("Reset default icon", () =>
@@ -2946,17 +2873,6 @@ namespace WinBins.Views
                 }, iconGlyph: "\uE777"));
             }
 
-            if (index > 0)
-            {
-                menu.Items.Add(FluentTheme.CreateMenuItem("Move earlier", () => MoveItem(index, index - 1), iconGlyph: "\uE74A"));
-            }
-            if (_currentBin != null && index < _currentBin.Items.Count - 1)
-            {
-                menu.Items.Add(FluentTheme.CreateMenuItem("Move later", () => MoveItem(index, index + 1), iconGlyph: "\uE74B"));
-            }
-
-            menu.Items.Add(FluentTheme.CreateMenuSeparator());
-
             menu.Items.Add(FluentTheme.CreateMenuItem("Remove", () =>
             {
                 if (_currentBin != null)
@@ -2968,6 +2884,122 @@ namespace WinBins.Views
                     _onBinModified?.Invoke(_currentBin);
                 }
             }, isDanger: true, iconGlyph: "\uE74D"));
+
+            menu.Items.Add(FluentTheme.CreateMenuSeparator());
+
+            // Compact Windows 11-style bottom icon bar: Rename · Change icon · Move earlier · Move later · Properties
+            var tileEditBar = FluentTheme.CreateMenuIconBar(menu, new[]
+            {
+                new FluentTheme.MenuIconAction
+                {
+                    Glyph = "\uE70F",
+                    ToolTip = "Rename...",
+                    OnClick = () =>
+                    {
+                        _suppressDeactivateClose = true;
+                        try
+                        {
+                            var dlg = new RenameDialogWindow(
+                                "Rename Item",
+                                "Display name in Bins (original file or shortcut is unchanged):",
+                                item.Name)
+                            {
+                                Owner = this
+                            };
+                            if (dlg.ShowDialog() == true)
+                            {
+                                item.Name = dlg.ResultText;
+                                _configService.Save(notify: false);
+                                RebuildContent();
+                                _onBinModified?.Invoke(_currentBin);
+                            }
+                        }
+                        finally
+                        {
+                            _suppressDeactivateClose = false;
+                            Activate();
+                        }
+                    }
+                },
+                new FluentTheme.MenuIconAction
+                {
+                    Glyph = "\uEB9F",
+                    ToolTip = "Change icon...",
+                    OnClick = () =>
+                    {
+                        _suppressDeactivateClose = true;
+                        try
+                        {
+                            var picker = new IconPickerWindow(
+                                _iconService,
+                                item.CustomIconPath,
+                                item.CustomIconIndex,
+                                allowClear: !string.IsNullOrWhiteSpace(item.CustomIconPath),
+                                dialogTitle: $"Choose Icon — {item.Name}",
+                                clearButtonLabel: "Reset Default Icon",
+                                clearButtonGlyph: "\uE777")
+                            {
+                                Owner = this
+                            };
+                            if (picker.ShowDialog() == true && _currentBin != null)
+                            {
+                                item.CustomIconPath = picker.SelectedIconPath ?? string.Empty;
+                                item.CustomIconIndex = picker.SelectedIconIndex;
+                                _currentBin.IconRevision++;
+                                _configService.Save(notify: false);
+                                RebuildContent();
+                                _onBinModified?.Invoke(_currentBin);
+                            }
+                        }
+                        finally
+                        {
+                            _suppressDeactivateClose = false;
+                            Activate();
+                        }
+                    }
+                },
+                new FluentTheme.MenuIconAction
+                {
+                    Glyph = "\uE74A",
+                    ToolTip = "Move earlier",
+                    IsEnabled = index > 0,
+                    OnClick = () => MoveItem(index, index - 1)
+                },
+                new FluentTheme.MenuIconAction
+                {
+                    Glyph = "\uE74B",
+                    ToolTip = "Move later",
+                    IsEnabled = _currentBin != null && index < _currentBin.Items.Count - 1,
+                    OnClick = () => MoveItem(index, index + 1)
+                },
+                new FluentTheme.MenuIconAction
+                {
+                    Glyph = "\uE946",
+                    ToolTip = "Properties...",
+                    OnClick = () =>
+                    {
+                        _suppressDeactivateClose = true;
+                        try
+                        {
+                            var existingSecs = _currentBin?.Items?.Select(i => i?.Section).Where(s => !string.IsNullOrWhiteSpace(s));
+                            var dlg = new ItemPropertiesDialogWindow(item, existingSecs) { Owner = this };
+                            if (dlg.ShowDialog() == true && _currentBin != null)
+                            {
+                                _currentBin.IconRevision++;
+                                _configService.Save(notify: false);
+                                RebuildContent();
+                                _onBinModified?.Invoke(_currentBin);
+                            }
+                        }
+                        finally
+                        {
+                            _suppressDeactivateClose = false;
+                            if (IsVisible) Activate();
+                        }
+                    }
+                }
+            });
+            menu.Items.Add(tileEditBar);
 
             ShowManagedContextMenu(menu);
         }

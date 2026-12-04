@@ -3370,9 +3370,20 @@ namespace WinBins.Views
             {
                 new ReleaseNotesEntry
                 {
+                    Version = "v1.7.4",
+                    Headline = "Compact Windows 11-Style Tile Context Menus",
+                    IsLatest = true,
+                    Highlights = new[]
+                    {
+                        "Redesigned the Bin tile right-click menu into 3 crisp groups (Window & Launch, File & Shell, Tile Management) with a compact Windows 11-style bottom icon toolbar for Rename, Change icon, Move earlier/later, and Properties.",
+                        "Aligned Shelf's item context menu to match the same group ordering and visual separators."
+                    }
+                },
+                new ReleaseNotesEntry
+                {
                     Version = "v1.7.3",
                     Headline = "Dark-Themed Shell Context Menu & Inline Rename",
-                    IsLatest = true,
+                    IsLatest = false,
                     Highlights = new[]
                     {
                         "Native Windows Explorer shell context menus in Shelf and Bin flyouts now follow Windows Dark / Light mode automatically.",

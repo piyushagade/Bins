@@ -1145,7 +1145,11 @@ namespace WinBins.Views
 
         public static ContextMenu CreateDarkContextMenu()
         {
-            return new ContextMenu();
+            return new ContextMenu
+            {
+                MinWidth = 224,
+                MaxWidth = 268
+            };
         }
 
         public static MenuItem CreateMenuItem(string header, Action onClick, bool isDanger = false, string iconGlyph = null)
@@ -1215,6 +1219,110 @@ namespace WinBins.Views
             {
                 return SubtleHoverBg;
             }
+        }
+
+        public sealed class MenuIconAction
+        {
+            public string Glyph { get; set; }
+            public string ToolTip { get; set; }
+            public Action OnClick { get; set; }
+            public bool IsEnabled { get; set; } = true;
+            public bool IsDanger { get; set; }
+        }
+
+        public static UIElement CreateMenuIconBar(ContextMenu parentMenu, IEnumerable<MenuIconAction> actions)
+        {
+            var actionList = new List<MenuIconAction>();
+            if (actions != null)
+            {
+                foreach (var a in actions)
+                {
+                    if (a != null) actionList.Add(a);
+                }
+            }
+            var panel = new System.Windows.Controls.Primitives.UniformGrid
+            {
+                Rows = 1,
+                Columns = Math.Max(1, actionList.Count),
+                HorizontalAlignment = HorizontalAlignment.Stretch
+            };
+
+            foreach (var act in actionList)
+            {
+                var captured = act;
+                var fg = captured.IsDanger ? DangerBrush : TextPrimary;
+                var btn = new Button
+                {
+                    Height = 30,
+                    MinWidth = 34,
+                    Margin = new Thickness(2, 0, 2, 0),
+                    Padding = new Thickness(0),
+                    Background = Brushes.Transparent,
+                    BorderThickness = new Thickness(0),
+                    Foreground = fg,
+                    ToolTip = captured.ToolTip,
+                    IsEnabled = captured.IsEnabled,
+                    Opacity = captured.IsEnabled ? 1.0 : 0.38,
+                    Cursor = captured.IsEnabled ? System.Windows.Input.Cursors.Hand : System.Windows.Input.Cursors.Arrow,
+                    Focusable = false,
+                    Content = CreateFluentIcon(captured.Glyph, 14, fg)
+                };
+
+                var tpl = new ControlTemplate(typeof(Button));
+                var bd = new FrameworkElementFactory(typeof(Border));
+                bd.Name = "bd";
+                bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
+                bd.SetValue(Border.BackgroundProperty, Brushes.Transparent);
+                var cp = new FrameworkElementFactory(typeof(ContentPresenter));
+                cp.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+                cp.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+                bd.AppendChild(cp);
+                tpl.VisualTree = bd;
+
+                var hoverTrig = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+                hoverTrig.Setters.Add(new Setter(Border.BackgroundProperty, SubtleHoverBg, "bd"));
+                tpl.Triggers.Add(hoverTrig);
+
+                var pressTrig = new Trigger { Property = System.Windows.Controls.Primitives.ButtonBase.IsPressedProperty, Value = true };
+                pressTrig.Setters.Add(new Setter(Border.BackgroundProperty, SubtlePressedBg, "bd"));
+                tpl.Triggers.Add(pressTrig);
+
+                btn.Template = tpl;
+                btn.Click += (_, __) =>
+                {
+                    if (!captured.IsEnabled)
+                        return;
+                    if (parentMenu != null)
+                        parentMenu.IsOpen = false;
+                    captured.OnClick?.Invoke();
+                };
+
+                panel.Children.Add(btn);
+            }
+
+            var container = new MenuItem
+            {
+                Focusable = false,
+                StaysOpenOnClick = true,
+                Padding = new Thickness(0),
+                Margin = new Thickness(0),
+                Header = new Border
+                {
+                    Margin = new Thickness(4, 2, 4, 2),
+                    Padding = new Thickness(0, 1, 0, 1),
+                    Background = Brushes.Transparent,
+                    Child = panel
+                }
+            };
+
+            var rowTpl = new ControlTemplate(typeof(MenuItem));
+            var rowCp = new FrameworkElementFactory(typeof(ContentPresenter));
+            rowCp.SetValue(ContentPresenter.ContentSourceProperty, "Header");
+            rowCp.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Stretch);
+            rowTpl.VisualTree = rowCp;
+            container.Template = rowTpl;
+
+            return container;
         }
 
         public static Separator CreateMenuSeparator()

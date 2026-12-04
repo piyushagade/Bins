@@ -1212,15 +1212,18 @@ namespace WinBins.Views
                             CloseEntireCascade();
                             LauncherService.LaunchItem(entry.Item, runAsAdmin: true);
                         }, iconGlyph: "\uE7EF"));
+                    }
 
+                    menu.Items.Add(FluentTheme.CreateMenuSeparator());
+
+                    if (!isFolderTarget)
+                    {
                         menu.Items.Add(FluentTheme.CreateMenuItem("Open file location", () =>
                         {
                             CloseEntireCascade();
                             LauncherService.OpenItemLocation(entry.Item);
                         }, iconGlyph: "\uE8B7"));
                     }
-
-                    menu.Items.Add(FluentTheme.CreateMenuSeparator());
 
                     menu.Items.Add(FluentTheme.CreateMenuItem("Show more options", () =>
                     {
