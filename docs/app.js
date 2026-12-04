@@ -440,7 +440,7 @@
   // --------------------------------------------------------------------------
   const BASELINE_DOWNLOADS = 98;
   const REL_CACHE_KEY = "bins-gh-releases-v3";
-  const REL_CACHE_TTL_MS = 10 * 60 * 1000;
+  const REL_CACHE_TTL_MS = 2 * 60 * 1000;
 
   const heroDlWrap = document.getElementById("heroDlWrap");
   const heroDlCount = document.getElementById("heroDlCount");
@@ -550,11 +550,13 @@
       renderDownloadCount(BASELINE_DOWNLOADS);
       return;
     }
+    const htmlVersion = (document.querySelector("[data-version-text]")?.textContent || "").trim();
     try {
       const cachedRaw = sessionStorage.getItem(REL_CACHE_KEY);
       if (cachedRaw) {
         const cached = JSON.parse(cachedRaw);
-        if (cached && Date.now() - cached.ts < REL_CACHE_TTL_MS && cached.data) {
+        const cacheMatchesHtml = !htmlVersion || !cached?.data?.tag || cached.data.tag === htmlVersion;
+        if (cached && cacheMatchesHtml && Date.now() - cached.ts < REL_CACHE_TTL_MS && cached.data) {
           applyReleasesData(cached.data);
           return;
         }
