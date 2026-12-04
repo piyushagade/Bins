@@ -54,6 +54,7 @@ namespace WinBins.Views
         private bool _isRecordingGlobalSearchHotkey;
         private bool _isRecordingShelfHotkey;
         private readonly Action _onShelfConfigChanged;
+        private readonly Action _onStashConfigChanged;
 
         // Sidebar controls
         private StackPanel _binsListPanel;
@@ -190,6 +191,9 @@ namespace WinBins.Views
         private CheckBox _addToShelfToggle;
         private CheckBox _shelfShowAtRootToggle;
         private CheckBox _shelfEnabledToggle;
+        private CheckBox _stashEnabledToggle;
+        private ComboBox _stashPlacementCombo;
+        private CheckBox _stashClearOnDragToggle;
         private StackPanel _shelfConfigContainer;
         private ComboBox _shelfMouseCombo;
         private CheckBox _shelfCtrlCheck;
@@ -232,7 +236,8 @@ namespace WinBins.Views
             GlobalHotkeyManager hotkeyManager = null,
             Action onOpenSearch = null,
             UpdateCheckService updateCheckService = null,
-            Action onShelfConfigChanged = null)
+            Action onShelfConfigChanged = null,
+            Action onStashConfigChanged = null)
         {
             _configService = configService;
             _iconService = iconService;
@@ -244,6 +249,7 @@ namespace WinBins.Views
             _onOpenSearch = onOpenSearch;
             _updateCheckService = updateCheckService;
             _onShelfConfigChanged = onShelfConfigChanged;
+            _onStashConfigChanged = onStashConfigChanged;
 
             Title = "Bins";
             Icon = IconService.GetAppIconBitmapSource();
@@ -620,6 +626,12 @@ namespace WinBins.Views
                     RebuildProfilesPanel();
                     if (_hoverToOpenToggle != null)
                         _hoverToOpenToggle.IsChecked = _configService.Current.HoverToOpenFlyout;
+                    if (_stashEnabledToggle != null)
+                        _stashEnabledToggle.IsChecked = _configService.Current.StashEnabled;
+                    if (_stashPlacementCombo != null)
+                        _stashPlacementCombo.SelectedIndex = Math.Max(0, Math.Min(1, (int)_configService.Current.StashPlacement));
+                    if (_stashClearOnDragToggle != null)
+                        _stashClearOnDragToggle.IsChecked = _configService.Current.StashClearOnDragOut;
 
                     if (_globalSearchHotkeyLabel != null && _globalSearchHotkeyBtn != null && _clearGlobalSearchHotkeyBtn != null)
                     {
@@ -2887,6 +2899,39 @@ namespace WinBins.Views
                 L.T("settings.explorerMenu.desc"),
                 _explorerContextMenuToggle));
 
+            _stashEnabledToggle = FluentTheme.CreateToggleCheckBox(null, true);
+            _stashEnabledToggle.Checked += GlobalSetting_Changed;
+            _stashEnabledToggle.Unchecked += GlobalSetting_Changed;
+            panel.Children.Add(CreateSettingsCard(
+                "\uE8F1",
+                L.T("settings.stash.enable.title"),
+                L.T("settings.stash.enable.desc"),
+                _stashEnabledToggle));
+
+            _stashPlacementCombo = new ComboBox
+            {
+                Width = 176,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            _stashPlacementCombo.Items.Add(L.T("settings.stash.placement.left"));
+            _stashPlacementCombo.Items.Add(L.T("settings.stash.placement.tray"));
+            _stashPlacementCombo.SelectedIndex = 0;
+            _stashPlacementCombo.SelectionChanged += (_, __) => GlobalSetting_Changed(_stashPlacementCombo, new RoutedEventArgs());
+            panel.Children.Add(CreateSettingsCard(
+                "\uE748",
+                L.T("settings.stash.placement.title"),
+                L.T("settings.stash.placement.desc"),
+                _stashPlacementCombo));
+
+            _stashClearOnDragToggle = FluentTheme.CreateToggleCheckBox(null, true);
+            _stashClearOnDragToggle.Checked += GlobalSetting_Changed;
+            _stashClearOnDragToggle.Unchecked += GlobalSetting_Changed;
+            panel.Children.Add(CreateSettingsCard(
+                "\uE74D",
+                L.T("settings.stash.clearOnDrag.title"),
+                L.T("settings.stash.clearOnDrag.desc"),
+                _stashClearOnDragToggle));
+
             _showPinGuideToggle = FluentTheme.CreateToggleCheckBox(null, true);
             _showPinGuideToggle.Checked += GlobalSetting_Changed;
             _showPinGuideToggle.Unchecked += GlobalSetting_Changed;
@@ -3370,9 +3415,20 @@ namespace WinBins.Views
             {
                 new ReleaseNotesEntry
                 {
+                    Version = "v1.8.0",
+                    Headline = "Taskbar Stash — Drag & Drop File Holding Shelf",
+                    IsLatest = true,
+                    Highlights = new[]
+                    {
+                        "Introduced Stash — a built-in taskbar dropzone widget (placed on the Left or Next to System Tray) for temporarily holding files, folders, and pasted screenshots (Ctrl+V).",
+                        "Drag all stashed items together into any app or folder, copy full paths, send items straight into any Bin, or auto-clear on drag-out — fully localized in all 9 languages."
+                    }
+                },
+                new ReleaseNotesEntry
+                {
                     Version = "v1.7.8",
                     Headline = "Complete 9-Language Localization for Shelf & Context Menus",
-                    IsLatest = true,
+                    IsLatest = false,
                     Highlights = new[]
                     {
                         "Extended full localization across all 9 languages (EN, DE, ES, FR, HI, JA, KO, PL, ZH) to cover Shelf settings, Bin tile context menus, and flyout actions."
@@ -7088,6 +7144,20 @@ namespace WinBins.Views
                 _configService.Current.ShelfMenuMaxWidth = widths[Math.Min(3, _shelfMenuMaxWidthCombo.SelectedIndex)];
             }
             _onShelfConfigChanged?.Invoke();
+
+            if (_stashEnabledToggle != null)
+            {
+                _configService.Current.StashEnabled = _stashEnabledToggle.IsChecked == true;
+            }
+            if (_stashPlacementCombo != null && _stashPlacementCombo.SelectedIndex >= 0 && _stashPlacementCombo.SelectedIndex <= 1)
+            {
+                _configService.Current.StashPlacement = (StashTaskbarPlacement)_stashPlacementCombo.SelectedIndex;
+            }
+            if (_stashClearOnDragToggle != null)
+            {
+                _configService.Current.StashClearOnDragOut = _stashClearOnDragToggle.IsChecked == true;
+            }
+            _onStashConfigChanged?.Invoke();
 
             bool globalHide = _hideRunningAppsGlobalToggle?.IsChecked == true;
             if (ReferenceEquals(sender, _hideRunningAppsGlobalToggle) ||

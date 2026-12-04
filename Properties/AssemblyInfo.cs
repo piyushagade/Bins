@@ -8,15 +8,15 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyCopyright("Copyright © 2026 Piyush Agade")]
 [assembly: ComVisible(false)]
 
-[assembly: AssemblyVersion("1.7.8.0")]
-[assembly: AssemblyFileVersion("1.7.8.0")]
-[assembly: AssemblyInformationalVersion("1.7.8")]
+[assembly: AssemblyVersion("1.8.0.0")]
+[assembly: AssemblyFileVersion("1.8.0.0")]
+[assembly: AssemblyInformationalVersion("1.8.0")]
 
 namespace WinBins
 {
     public static class AppVersion
     {
-        public const string Current = "1.7.8";
+        public const string Current = "1.8.0";
         public static string Display => "v" + Current;
     }
 }

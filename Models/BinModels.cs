@@ -76,6 +76,12 @@ namespace WinBins.Models
         XButton2 = 3
     }
 
+    public enum StashTaskbarPlacement
+    {
+        Left = 0,
+        NextToTray = 1
+    }
+
     public enum BinItemKind
     {
         Application = 0,
@@ -256,6 +262,15 @@ namespace WinBins.Models
         [DataMember(Order = 41)]
         public int ShelfMenuMaxWidth { get; set; } = 340;
 
+        [DataMember(Order = 42)]
+        public bool StashEnabled { get; set; } = true;
+
+        [DataMember(Order = 43)]
+        public StashTaskbarPlacement StashPlacement { get; set; } = StashTaskbarPlacement.Left;
+
+        [DataMember(Order = 44)]
+        public bool StashClearOnDragOut { get; set; } = true;
+
         public AppConfig()
         {
             SetFieldDefaults();
@@ -303,6 +318,9 @@ namespace WinBins.Models
             ShelfBottomDensity = BinFlyoutDensity.Normal;
             ShelfBottomShowLabels = true;
             ShelfMenuMaxWidth = 340;
+            StashEnabled = true;
+            StashPlacement = StashTaskbarPlacement.Left;
+            StashClearOnDragOut = true;
             ManagerWindowLeft = null;
             ManagerWindowTop = null;
             ManagerWindowWidth = null;

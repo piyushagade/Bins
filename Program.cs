@@ -188,6 +188,9 @@ namespace WinBins
         private GlobalHotkeyManager _hotkeyManager;
         private ShelfTriggerManager _shelfTriggerManager;
         private ShelfWindow _shelfWindow;
+        private StashService _stashService;
+        private StashFlyoutWindow _stashFlyoutWindow;
+        private StashTaskbarWidgetWindow _stashWidgetWindow;
         private BinPopupWindow _popupWindow;
         private BinRunningPeekWindow _peekWindow;
         private OmniSearchWindow _omniSearchWindow;
@@ -274,6 +277,34 @@ namespace WinBins
             _indicatorOverlayManager = new TaskbarIndicatorOverlayManager(_configService, _taskbarManager, _runningAppsManager, Dispatcher);
             _hotkeyManager = new GlobalHotkeyManager();
             _shelfTriggerManager = new ShelfTriggerManager(Dispatcher);
+            _stashService = new StashService();
+            _stashFlyoutWindow = new StashFlyoutWindow(
+                _configService,
+                _iconService,
+                _stashService,
+                onAddToBin: (bin, filePath) =>
+                {
+                    if (bin != null && !string.IsNullOrWhiteSpace(filePath) && (File.Exists(filePath) || Directory.Exists(filePath)))
+                    {
+                        bool exists = bin.Items.Any(it => string.Equals(it.TargetPath, filePath, StringComparison.OrdinalIgnoreCase));
+                        if (!exists)
+                        {
+                            bin.Items.Add(BinItem.FromPath(filePath));
+                            bin.IconRevision++;
+                            _configService.Save();
+                            _taskbarManager.RefreshBin(bin);
+                            _runningAppsManager.SyncRunningWindows();
+                            _mainWindow?.RefreshFullUi();
+                            RebuildTrayMenu();
+                        }
+                    }
+                },
+                onOpenSettings: () => EnsureMainWindow().OpenSettingsPane());
+            _stashWidgetWindow = new StashTaskbarWidgetWindow(
+                _configService,
+                _stashService,
+                _stashFlyoutWindow,
+                onOpenSettings: () => EnsureMainWindow().OpenSettingsPane());
 
             _popupWindow = new BinPopupWindow(
                 _configService,
@@ -401,6 +432,7 @@ namespace WinBins
             _indicatorOverlayManager.SyncIndicators();
             _hotkeyManager.SyncHotkeys(_configService.Current?.Bins, _configService.Current?.GlobalSearchHotkey, _configService.Current?.ShelfHotkey);
             _shelfTriggerManager.Sync(_configService.Current);
+            _stashWidgetWindow.SyncSettings();
             InitializeSystemTray();
             StartIpcServer();
 
@@ -499,6 +531,10 @@ namespace WinBins
                     onShelfConfigChanged: () =>
                     {
                         _shelfTriggerManager?.Sync(_configService.Current);
+                    },
+                    onStashConfigChanged: () =>
+                    {
+                        _stashWidgetWindow?.SyncSettings();
                     });
 
                 win.IsVisibleChanged += (_, __) => _indicatorOverlayManager?.NotifyTaskbarLayoutShifted();
@@ -947,6 +983,10 @@ namespace WinBins
             _updateCheckService?.Dispose();
             _analyticsService?.Dispose();
             _shelfTriggerManager?.Dispose();
+            _stashWidgetWindow?.Cleanup();
+            _stashWidgetWindow?.Close();
+            _stashFlyoutWindow?.Close();
+            _stashService?.Dispose();
             _hotkeyManager?.Dispose();
             _indicatorOverlayManager?.Dispose();
             _runningAppsManager?.Dispose();
