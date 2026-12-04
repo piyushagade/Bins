@@ -3370,9 +3370,19 @@ namespace WinBins.Views
             {
                 new ReleaseNotesEntry
                 {
+                    Version = "v1.7.7",
+                    Headline = "Shelf Context Menu & Cascade Stability",
+                    IsLatest = true,
+                    Highlights = new[]
+                    {
+                        "Prevented Shelf hover submenus from switching selection while a context menu is open across cascaded menus, and fixed 'Show more options' dismissal timing."
+                    }
+                },
+                new ReleaseNotesEntry
+                {
                     Version = "v1.7.6",
                     Headline = "Reliable Alt+Tab / Win+Tab Detection",
-                    IsLatest = true,
+                    IsLatest = false,
                     Highlights = new[]
                     {
                         "Fixed false Alt+Tab / Win+Tab switcher restores on plain Tab presses when 'Keep open apps inside their Bin' is enabled, using authoritative kernel modifier flags and explicit key-hold tracking."

@@ -95,7 +95,8 @@ namespace WinBins.Views
             _hoverSubmenuTimer.Tick += (_, __) =>
             {
                 _hoverSubmenuTimer.Stop();
-                if (_hoveredSubmenuRow != null && _hoveredSubmenuRow.HasSubmenu && !_isClosingCascade)
+                if (_hoveredSubmenuRow != null && _hoveredSubmenuRow.HasSubmenu &&
+                    !_isClosingCascade && !IsAnyWindowInCascadeShowingContextMenu())
                 {
                     OpenSubmenuForRow(_hoveredSubmenuRow);
                 }
@@ -1105,6 +1106,9 @@ namespace WinBins.Views
 
             entry.RowBorder.MouseEnter += (_, __) =>
             {
+                if (IsAnyWindowInCascadeShowingContextMenu())
+                    return;
+
                 SetSelectedIndex(idx);
                 _hoverSubmenuTimer.Stop();
 
@@ -1251,14 +1255,18 @@ namespace WinBins.Views
 
                 menu.Closed += (_, __) =>
                 {
-                    if (openingShellMenu)
-                        return;
-
-                    _isShowingContextMenu = false;
-                    if ((_configService?.Current?.ShelfCloseOnClickOutside ?? true) && !IsAnyWindowInCascadeActive())
+                    // Defer so MenuItem.Click (which sets openingShellMenu = true) runs before we check focus
+                    Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
                     {
-                        CloseEntireCascade();
-                    }
+                        if (openingShellMenu)
+                            return;
+
+                        _isShowingContextMenu = false;
+                        if ((_configService?.Current?.ShelfCloseOnClickOutside ?? true) && !IsAnyWindowInCascadeActive())
+                        {
+                            CloseEntireCascade();
+                        }
+                    }));
                 };
 
                 _isShowingContextMenu = true;
@@ -1682,6 +1690,25 @@ namespace WinBins.Views
             while (current != null)
             {
                 if (current.IsActive || current._isDraggingOut || current._isShowingContextMenu)
+                    return true;
+                current = current._activeChild;
+            }
+
+            return false;
+        }
+
+        private bool IsAnyWindowInCascadeShowingContextMenu()
+        {
+            ShelfWindow root = this;
+            while (root._parentShelf != null)
+            {
+                root = root._parentShelf;
+            }
+
+            var current = root;
+            while (current != null)
+            {
+                if (current._isShowingContextMenu)
                     return true;
                 current = current._activeChild;
             }
