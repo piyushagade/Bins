@@ -436,10 +436,12 @@
   }
 
   // --------------------------------------------------------------------------
-  // Live Download Counter (app.piyushagade.xyz/counter)
+  // Live GitHub Releases: Total Downloads (98 baseline + GitHub), Links & VT
   // --------------------------------------------------------------------------
-  const COUNTER_BASE = "https://app.piyushagade.xyz/counter/bins/downloads";
-  const COUNTER_TIMEOUT_MS = 4000;
+  const BASELINE_DOWNLOADS = 98;
+  const REL_CACHE_KEY = "bins-gh-releases-v3";
+  const REL_CACHE_TTL_MS = 10 * 60 * 1000;
+
   const heroDlWrap = document.getElementById("heroDlWrap");
   const heroDlCount = document.getElementById("heroDlCount");
   const heroDlWord = document.getElementById("heroDlWord");
@@ -447,39 +449,19 @@
   const boxDlCount = document.getElementById("boxDlCount");
   const boxDlWord = document.getElementById("boxDlWord");
 
-  let counterApiUnavailable = false;
+  const heroVtWrap = document.getElementById("heroVtWrap");
+  const heroVtLink = document.getElementById("heroVtLink");
+  const heroVtScore = document.getElementById("heroVtScore");
+  const vtPill = document.getElementById("vtPill");
+  const vtDot = document.getElementById("vtDot");
+  const vtText = document.getElementById("vtText");
+  const footerVtLink = document.getElementById("footerVtLink");
 
-  function fetchCounterJson(url, options = {}) {
-    if (counterApiUnavailable || typeof fetch !== "function") {
-      return Promise.resolve(null);
-    }
-
-    const controller = typeof AbortController === "function" ? new AbortController() : null;
-    const timer = controller
-      ? setTimeout(() => controller.abort(), COUNTER_TIMEOUT_MS)
-      : null;
-
-    const fetchOpts = controller ? { ...options, signal: controller.signal } : options;
-
-    return fetch(url, fetchOpts)
-      .then((r) => {
-        if (!r || !r.ok) {
-          counterApiUnavailable = true;
-          return null;
-        }
-        return r.json().catch(() => null);
-      })
-      .catch(() => {
-        counterApiUnavailable = true;
-        return null;
-      })
-      .finally(() => {
-        if (timer) clearTimeout(timer);
-      });
-  }
+  let displayedDownloads = BASELINE_DOWNLOADS;
 
   function renderDownloadCount(count) {
     if (typeof count !== "number" || !Number.isFinite(count) || count <= 0) return;
+    displayedDownloads = count;
     const formatted = count.toLocaleString();
     const word = count === 1 ? "download" : "downloads";
     if (heroDlCount) heroDlCount.textContent = formatted;
@@ -490,44 +472,16 @@
     if (boxDlWrap) boxDlWrap.hidden = false;
   }
 
-  fetchCounterJson(COUNTER_BASE, { cache: "no-store" }).then((data) => {
-    if (data && typeof data.count === "number") {
-      renderDownloadCount(data.count);
-    }
-  });
-
-  let dlIncrementInFlight = false;
   document.querySelectorAll("[data-track-download]").forEach((link) => {
     link.addEventListener("click", () => {
-      const sessionKey = "bins-dl-counted-v2";
-      if (counterApiUnavailable || dlIncrementInFlight || sessionStorage.getItem(sessionKey)) return;
-      dlIncrementInFlight = true;
-
-      fetchCounterJson(`${COUNTER_BASE}/up`, { method: "POST", keepalive: true })
-        .then((data) => {
-          if (data && typeof data.count === "number") {
-            sessionStorage.setItem(sessionKey, "1");
-            renderDownloadCount(data.count);
-          }
-        })
-        .finally(() => {
-          dlIncrementInFlight = false;
-        });
+      const sessionKey = "bins-dl-counted-v3";
+      if (sessionStorage.getItem(sessionKey)) return;
+      try {
+        sessionStorage.setItem(sessionKey, "1");
+      } catch (_) {}
+      renderDownloadCount(displayedDownloads + 1);
     });
   });
-
-  // --------------------------------------------------------------------------
-  // Live GitHub Release Links & VirusTotal Scan Badge (releases/latest)
-  // --------------------------------------------------------------------------
-  const REL_CACHE_KEY = "bins-gh-release-latest-v2";
-  const REL_CACHE_TTL_MS = 10 * 60 * 1000;
-  const heroVtWrap = document.getElementById("heroVtWrap");
-  const heroVtLink = document.getElementById("heroVtLink");
-  const heroVtScore = document.getElementById("heroVtScore");
-  const vtPill = document.getElementById("vtPill");
-  const vtDot = document.getElementById("vtDot");
-  const vtText = document.getElementById("vtText");
-  const footerVtLink = document.getElementById("footerVtLink");
 
   function renderVirusTotal(vt) {
     if (!vt || !vt.url || !vt.summary) return;
@@ -554,8 +508,12 @@
     if (footerVtLink) footerVtLink.href = vt.url;
   }
 
-  function applyLatestRelease(data) {
+  function applyReleasesData(data) {
     if (!data) return;
+    const total = BASELINE_DOWNLOADS + (typeof data.ghDownloads === "number" ? data.ghDownloads : 0);
+    const sessionBump = sessionStorage.getItem("bins-dl-counted-v3") ? 1 : 0;
+    renderDownloadCount(total + sessionBump);
+
     if (data.tag) {
       document.querySelectorAll("[data-version-text]").forEach((el) => {
         el.textContent = data.tag;
@@ -587,14 +545,17 @@
     if (data.vt) renderVirusTotal(data.vt);
   }
 
-  (function loadLatestRelease() {
-    if (typeof fetch !== "function") return;
+  (function loadGitHubReleases() {
+    if (typeof fetch !== "function") {
+      renderDownloadCount(BASELINE_DOWNLOADS);
+      return;
+    }
     try {
       const cachedRaw = sessionStorage.getItem(REL_CACHE_KEY);
       if (cachedRaw) {
         const cached = JSON.parse(cachedRaw);
         if (cached && Date.now() - cached.ts < REL_CACHE_TTL_MS && cached.data) {
-          applyLatestRelease(cached.data);
+          applyReleasesData(cached.data);
           return;
         }
       }
@@ -602,30 +563,47 @@
 
     const controller = typeof AbortController === "function" ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), 5000) : null;
-    fetch("https://api.github.com/repos/piyushagade/Bins/releases/latest", {
+    fetch("https://api.github.com/repos/piyushagade/Bins/releases?per_page=100", {
       headers: { Accept: "application/vnd.github+json" },
       ...(controller ? { signal: controller.signal } : {})
     })
       .then((r) => (r && r.ok ? r.json() : null))
-      .then((rel) => {
-        if (!rel || !rel.tag_name) return;
-        const assets = Array.isArray(rel.assets) ? rel.assets : [];
+      .then((releases) => {
+        if (!Array.isArray(releases) || releases.length === 0) {
+          renderDownloadCount(BASELINE_DOWNLOADS);
+          return;
+        }
+
+        let ghDownloads = 0;
+        for (const r of releases) {
+          if (!Array.isArray(r.assets)) continue;
+          for (const a of r.assets) {
+            const name = (a && a.name ? a.name : "").toLowerCase();
+            if (name.endsWith(".exe") || name.endsWith(".zip")) {
+              ghDownloads += Number(a.download_count) || 0;
+            }
+          }
+        }
+
+        const latest = releases.find((r) => !r.draft && !r.prerelease) || releases[0];
+        const assets = Array.isArray(latest.assets) ? latest.assets : [];
         const exeAsset = assets.find((a) => a.name && a.name.endsWith(".exe"));
         const zipAsset = assets.find((a) => a.name && a.name.endsWith(".zip"));
         const shaAsset = assets.find((a) => a.name === "SHA256SUMS.txt");
 
         let vt = null;
-        if (typeof rel.body === "string") {
+        if (typeof latest.body === "string") {
           const tableMatch =
-            rel.body.match(/\|\s*`Bins-Setup-[^`]+`\s*\|\s*`[a-f0-9]+`\s*\|\s*([^|]+?)\s*\|\s*\[View Report\]\((https:\/\/www\.virustotal\.com\/gui\/file\/[a-f0-9]+)\)\s*\|/i) ||
-            rel.body.match(/\*\*VirusTotal[^*]*:\*\*\s*\[([^\]]+)\]\((https:\/\/www\.virustotal\.com\/gui\/file\/[a-f0-9]+)\)/i);
+            latest.body.match(/\|\s*`Bins-Setup-[^`]+`\s*\|\s*`[a-f0-9]+`\s*\|\s*([^|]+?)\s*\|\s*\[View Report\]\((https:\/\/www\.virustotal\.com\/gui\/file\/[a-f0-9]+)\)\s*\|/i) ||
+            latest.body.match(/\*\*VirusTotal[^*]*:\*\*\s*\[([^\]]+)\]\((https:\/\/www\.virustotal\.com\/gui\/file\/[a-f0-9]+)\)/i);
           if (tableMatch) {
-            vt = { summary: tableMatch[1].trim(), url: tableMatch[2], tag: rel.tag_name };
+            vt = { summary: tableMatch[1].trim(), url: tableMatch[2], tag: latest.tag_name };
           }
         }
 
         const data = {
-          tag: rel.tag_name,
+          ghDownloads,
+          tag: latest.tag_name || "",
           exeUrl: exeAsset?.browser_download_url || "",
           exeName: exeAsset?.name || "",
           exeSize: exeAsset?.size || 0,
@@ -636,9 +614,11 @@
         try {
           sessionStorage.setItem(REL_CACHE_KEY, JSON.stringify({ ts: Date.now(), data }));
         } catch (_) {}
-        applyLatestRelease(data);
+        applyReleasesData(data);
       })
-      .catch(() => {})
+      .catch(() => {
+        renderDownloadCount(BASELINE_DOWNLOADS);
+      })
       .finally(() => {
         if (timer) clearTimeout(timer);
       });
