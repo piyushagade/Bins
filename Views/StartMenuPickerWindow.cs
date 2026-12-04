@@ -116,6 +116,7 @@ namespace WinBins.Views
         private readonly TextBox _searchBox;
         private readonly PickerListBox _listBox;
         private readonly TextBlock _statusText;
+        private readonly CheckBox _editAfterAddCheck;
         private readonly Button _addBtn;
 
         private readonly object _iconQueueLock = new object();
@@ -128,6 +129,7 @@ namespace WinBins.Views
         private bool _isLoadingApps;
 
         public List<DiscoveredAppEntry> SelectedApps { get; private set; } = new List<DiscoveredAppEntry>();
+        public bool EditPropertiesAfterAdd => _editAfterAddCheck != null && _editAfterAddCheck.IsChecked == true && SelectedApps.Count == 1;
         internal ImageSource PlaceholderIcon => _placeholderIcon;
 
         public StartMenuPickerWindow(IconService iconService, AppPickerMode mode = AppPickerMode.StartMenuAndStore)
@@ -260,6 +262,12 @@ namespace WinBins.Views
             btnGroup.Children.Add(_addBtn);
             DockPanel.SetDock(btnGroup, Dock.Right);
             footer.Children.Add(btnGroup);
+
+            _editAfterAddCheck = FluentTheme.CreateTickCheckBox(L.T("picker.editAfterAdd"), false);
+            _editAfterAddCheck.VerticalAlignment = VerticalAlignment.Center;
+            _editAfterAddCheck.ToolTip = L.T("picker.editAfterAddTooltip");
+            DockPanel.SetDock(_editAfterAddCheck, Dock.Left);
+            footer.Children.Add(_editAfterAddCheck);
 
             Grid.SetRow(footer, 3);
             root.Children.Add(footer);
@@ -448,6 +456,12 @@ namespace WinBins.Views
         {
             int n = _selectedKeys.Count;
             _addBtn.IsEnabled = n > 0;
+            if (_editAfterAddCheck != null)
+            {
+                bool allowEdit = n <= 1;
+                _editAfterAddCheck.IsEnabled = allowEdit;
+                _editAfterAddCheck.Opacity = allowEdit ? 1.0 : 0.45;
+            }
             bool isTaskbar = _mode == AppPickerMode.TaskbarRunningAndPinned;
             if (n <= 0)
             {

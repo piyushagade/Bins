@@ -1245,7 +1245,27 @@ namespace WinBins.Services
             if (!string.IsNullOrEmpty(className) && ExcludedWindowClasses.Contains(className))
                 return false;
 
+            // Ignore floating always-on-top browser Picture-in-Picture video overlays
+            if ((exStyle & Win32Interop.WS_EX_TOPMOST) != 0 && IsPictureInPictureWindow(hwnd, className))
+                return false;
+
             return true;
+        }
+
+        private static bool IsPictureInPictureWindow(IntPtr hwnd, string className)
+        {
+            if (string.IsNullOrEmpty(className))
+                return false;
+
+            bool isBrowserClass =
+                className.StartsWith("Chrome_WidgetWin_", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(className, "MozillaWindowClass", StringComparison.OrdinalIgnoreCase);
+            if (!isBrowserClass)
+                return false;
+
+            string title = Win32Interop.GetWindowTextSafe(hwnd).Trim();
+            return string.Equals(title, "Picture in picture", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(title, "Picture-in-Picture", StringComparison.OrdinalIgnoreCase);
         }
 
         private bool EnsureTaskbarListReady(out bool explorerRestarted)

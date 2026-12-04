@@ -40,6 +40,7 @@
   "bin.addMenu.taskbar": "टास्कबार पर चालू / पिन किए गए...",
   "bin.addMenu.installed": "इंस्टॉल किए गए / Store ऐप...",
   "bin.addMenu.appOrShortcut": "ऐप या शॉर्टकट...",
+  "bin.addMenu.customCommand": "कस्टम कमांड / ऐप...",
   "bin.addMenu.folder": "फ़ोल्डर...",
   "bin.addMenu.url": "वेबसाइट / URL...",
   "bin.addMenu.snippet": "त्वरित टेक्स्ट स्निपेट...",
@@ -143,6 +144,9 @@
   "picker.addAppsPlural": "{0} ऐप्स जोड़ें",
   "picker.addItemsSingle": "{0} आइटम जोड़ें",
   "picker.addItemsPlural": "{0} आइटम जोड़ें",
+  "picker.editAfterAdd": "जोड़ने के बाद गुण संपादित करें",
+  "picker.editAfterAddTooltip": "जोड़ने के तुरंत बाद लॉन्च तर्क, स्टार्ट-इन फ़ोल्डर और एडमिन विकल्प खोलें (1 आइटम चुनने पर)",
+  "dialog.addCustom.title": "कस्टम कमांड / ऐप जोड़ें",
 
   "omni.placeholder": "सभी Bins में ऐप्स, फ़ोल्डर्स, वेबसाइट और क्रियाएं खोजें...",
   "omni.empty": "आपके Bins में कोई मिलान आइटम नहीं मिला।",

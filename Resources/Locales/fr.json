@@ -40,6 +40,7 @@
   "bin.addMenu.taskbar": "En cours / Épinglés sur la barre...",
   "bin.addMenu.installed": "Application installée / Store...",
   "bin.addMenu.appOrShortcut": "Application ou raccourci...",
+  "bin.addMenu.customCommand": "Commande / App personnalisée...",
   "bin.addMenu.folder": "Dossier...",
   "bin.addMenu.url": "Site web / URL...",
   "bin.addMenu.snippet": "Extrait de texte rapide...",
@@ -143,6 +144,9 @@
   "picker.addAppsPlural": "Ajouter {0} apps",
   "picker.addItemsSingle": "Ajouter {0} élément",
   "picker.addItemsPlural": "Ajouter {0} éléments",
+  "picker.editAfterAdd": "Modifier les propriétés après ajout",
+  "picker.editAfterAddTooltip": "Ouvrir les arguments, le dossier de démarrage et le mode admin après ajout (si 1 élément)",
+  "dialog.addCustom.title": "Ajouter une commande / app personnalisée",
 
   "omni.placeholder": "Rechercher apps, dossiers, sites web et actions dans tous les Bins...",
   "omni.empty": "Aucun élément correspondant trouvé dans vos Bins.",

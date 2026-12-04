@@ -253,6 +253,9 @@ namespace WinBins.Models
         [DataMember(Order = 40)]
         public bool HasSelectedLanguage { get; set; } = false;
 
+        [DataMember(Order = 41)]
+        public int ShelfMenuMaxWidth { get; set; } = 340;
+
         public AppConfig()
         {
             SetFieldDefaults();
@@ -299,6 +302,7 @@ namespace WinBins.Models
             ShelfBottomIconSize = 20;
             ShelfBottomDensity = BinFlyoutDensity.Normal;
             ShelfBottomShowLabels = true;
+            ShelfMenuMaxWidth = 340;
             ManagerWindowLeft = null;
             ManagerWindowTop = null;
             ManagerWindowWidth = null;
@@ -335,6 +339,8 @@ namespace WinBins.Models
             if (ShelfBottomMaxRows > 6) ShelfBottomMaxRows = 6;
             if (ShelfBottomIconSize < 16) ShelfBottomIconSize = 16;
             if (ShelfBottomIconSize > 32) ShelfBottomIconSize = 32;
+            if (ShelfMenuMaxWidth < 260) ShelfMenuMaxWidth = 260;
+            if (ShelfMenuMaxWidth > 800) ShelfMenuMaxWidth = 800;
 
             // Keep legacy UseAcrylicFlyout in sync with FlyoutBackdrop
             if (!UseAcrylicFlyout && FlyoutBackdrop == BinBackdropStyle.Acrylic)

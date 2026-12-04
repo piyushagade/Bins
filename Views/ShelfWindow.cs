@@ -51,6 +51,8 @@ namespace WinBins.Views
         private ShelfRowEntry _hoveredSubmenuRow;
         private int _selectedIndex = -1;
         private bool _isClosingCascade;
+        private bool _isDraggingOut;
+        private bool _isShowingContextMenu;
 
         public bool IsSubmenu => _parentShelf != null;
 
@@ -116,6 +118,14 @@ namespace WinBins.Views
             BuildShell();
         }
 
+        private int GetShelfMenuMaxWidth()
+        {
+            int w = _configService?.Current?.ShelfMenuMaxWidth ?? 340;
+            if (w < 260) return 260;
+            if (w > 800) return 800;
+            return w;
+        }
+
         private void BuildShell()
         {
             _outerBorder = new Border
@@ -126,7 +136,7 @@ namespace WinBins.Views
                 CornerRadius = new CornerRadius(8),
                 Padding = new Thickness(0),
                 MinWidth = 240,
-                MaxWidth = 420
+                MaxWidth = GetShelfMenuMaxWidth()
             };
 
             _rootDock = new DockPanel();
@@ -389,7 +399,7 @@ namespace WinBins.Views
             }
 
             _outerBorder.MinWidth = 244;
-            _outerBorder.MaxWidth = 340;
+            _outerBorder.MaxWidth = GetShelfMenuMaxWidth();
             BuildListRootContent(shelfBins);
         }
 
@@ -538,7 +548,7 @@ namespace WinBins.Views
             double dotsWidth = hasPagination ? 18.0 : 0.0;
 
             _outerBorder.MinWidth = hasListContent ? 244 : Math.Max(140, fixedBarWidth + dotsWidth + 8);
-            _outerBorder.MaxWidth = Math.Max(340, fixedBarWidth + dotsWidth + 16);
+            _outerBorder.MaxWidth = Math.Max(GetShelfMenuMaxWidth(), fixedBarWidth + dotsWidth + 16);
 
             var containerGrid = new Grid
             {
@@ -739,7 +749,7 @@ namespace WinBins.Views
             _contentPanel.Children.Clear();
             _selectedIndex = -1;
             _outerBorder.MinWidth = 220;
-            _outerBorder.MaxWidth = 340;
+            _outerBorder.MaxWidth = GetShelfMenuMaxWidth();
 
             if (bin == null)
                 return;
@@ -769,7 +779,7 @@ namespace WinBins.Views
             _contentPanel.Children.Clear();
             _selectedIndex = -1;
             _outerBorder.MinWidth = 220;
-            _outerBorder.MaxWidth = 340;
+            _outerBorder.MaxWidth = GetShelfMenuMaxWidth();
 
             if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath))
             {
@@ -921,7 +931,31 @@ namespace WinBins.Views
                 Icon = icon,
                 SubmenuBin = bin
             };
-            entry.OnActivate = () => OpenSubmenuForRow(entry);
+
+            string liveFolderPath = null;
+            if (!bin.LiveFolderRecentMode && !string.IsNullOrWhiteSpace(bin.LiveFolderPath))
+            {
+                string expanded = Environment.ExpandEnvironmentVariables(bin.LiveFolderPath);
+                if (Directory.Exists(expanded))
+                {
+                    liveFolderPath = expanded;
+                }
+            }
+
+            if (!string.IsNullOrEmpty(liveFolderPath))
+            {
+                entry.Item = new BinItem
+                {
+                    Name = bin.Name,
+                    TargetPath = liveFolderPath,
+                    Kind = BinItemKind.Folder
+                };
+                entry.OnActivate = () => LaunchAndMaybeClose(entry.Item);
+            }
+            else
+            {
+                entry.OnActivate = () => OpenSubmenuForRow(entry);
+            }
 
             AddMenuRow(entry);
         }
@@ -1040,9 +1074,35 @@ namespace WinBins.Views
             };
         }
 
+        private static bool TryResolveLocalFileSystemPath(BinItem item, out string expandedPath)
+        {
+            expandedPath = null;
+            if (item == null || item.Kind == BinItemKind.SubBin)
+                return false;
+
+            string rawTarget = item.TargetPath ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(rawTarget) ||
+                rawTarget.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                rawTarget.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
+                rawTarget.StartsWith("cmd:", StringComparison.OrdinalIgnoreCase) ||
+                rawTarget.StartsWith("shell:", StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            string candidate = Environment.ExpandEnvironmentVariables(rawTarget);
+            if (string.IsNullOrWhiteSpace(candidate) ||
+                (!File.Exists(candidate) && !Directory.Exists(candidate)))
+                return false;
+
+            expandedPath = candidate;
+            return true;
+        }
+
         private void WireRowInteractions(ShelfRowEntry entry)
         {
             int idx = _rows.Count;
+            System.Windows.Point? dragStartPoint = null;
+            bool didDrag = false;
+
             entry.RowBorder.MouseEnter += (_, __) =>
             {
                 SetSelectedIndex(idx);
@@ -1060,10 +1120,145 @@ namespace WinBins.Views
                 }
             };
 
+            entry.RowBorder.MouseLeave += (_, e) =>
+            {
+                if (e.LeftButton != MouseButtonState.Pressed)
+                {
+                    dragStartPoint = null;
+                }
+            };
+
+            entry.RowBorder.PreviewMouseLeftButtonDown += (_, e) =>
+            {
+                if (e.ChangedButton == MouseButton.Left && entry.Item != null && entry.Item.Kind != BinItemKind.SubBin)
+                {
+                    dragStartPoint = e.GetPosition(this);
+                    didDrag = false;
+                }
+                else
+                {
+                    dragStartPoint = null;
+                }
+            };
+
+            entry.RowBorder.PreviewMouseMove += (_, e) =>
+            {
+                if (!dragStartPoint.HasValue || e.LeftButton != MouseButtonState.Pressed)
+                    return;
+
+                System.Windows.Point pos = e.GetPosition(this);
+                if (Math.Abs(pos.X - dragStartPoint.Value.X) <= 7 &&
+                    Math.Abs(pos.Y - dragStartPoint.Value.Y) <= 7)
+                    return;
+
+                dragStartPoint = null;
+                if (!TryResolveLocalFileSystemPath(entry.Item, out string targetExpanded))
+                    return;
+
+                didDrag = true;
+                _hoverSubmenuTimer.Stop();
+                _isDraggingOut = true;
+                try
+                {
+                    var data = new DataObject();
+                    data.SetData(DataFormats.FileDrop, new[] { targetExpanded });
+                    DragDrop.DoDragDrop(entry.RowBorder, data, DragDropEffects.Copy | DragDropEffects.Move);
+                }
+                finally
+                {
+                    _isDraggingOut = false;
+                    if ((_configService?.Current?.ShelfCloseOnClickOutside ?? true) && !IsAnyWindowInCascadeActive())
+                    {
+                        CloseEntireCascade();
+                    }
+                }
+            };
+
             entry.RowBorder.MouseLeftButtonUp += (_, e) =>
             {
                 e.Handled = true;
+                if (didDrag)
+                {
+                    didDrag = false;
+                    return;
+                }
                 entry.OnActivate?.Invoke();
+            };
+
+            entry.RowBorder.MouseRightButtonUp += (_, e) =>
+            {
+                if (entry.Item == null || entry.Item.Kind == BinItemKind.SubBin)
+                    return;
+
+                e.Handled = true;
+                _hoverSubmenuTimer.Stop();
+
+                var menu = FluentTheme.CreateDarkContextMenu();
+                bool openingShellMenu = false;
+                bool extended = (Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift;
+
+                menu.Items.Add(FluentTheme.CreateMenuItem("Open", () =>
+                {
+                    LaunchAndMaybeClose(entry.Item);
+                }, iconGlyph: "\uE8A7"));
+
+                if (TryResolveLocalFileSystemPath(entry.Item, out string targetExpanded))
+                {
+                    bool isFolderTarget = entry.Item.Kind == BinItemKind.Folder || Directory.Exists(targetExpanded);
+                    if (!isFolderTarget)
+                    {
+                        menu.Items.Add(FluentTheme.CreateMenuItem("Run as administrator", () =>
+                        {
+                            CloseEntireCascade();
+                            LauncherService.LaunchItem(entry.Item, runAsAdmin: true);
+                        }, iconGlyph: "\uE7EF"));
+
+                        menu.Items.Add(FluentTheme.CreateMenuItem("Open file location", () =>
+                        {
+                            CloseEntireCascade();
+                            LauncherService.OpenItemLocation(entry.Item);
+                        }, iconGlyph: "\uE8B7"));
+                    }
+
+                    menu.Items.Add(FluentTheme.CreateMenuSeparator());
+
+                    menu.Items.Add(FluentTheme.CreateMenuItem("Show more options", () =>
+                    {
+                        openingShellMenu = true;
+                        _isShowingContextMenu = true;
+                        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
+                        {
+                            try
+                            {
+                                ShellContextMenu.ShowAtCursor(this, targetExpanded, extended);
+                            }
+                            finally
+                            {
+                                _isShowingContextMenu = false;
+                                if ((_configService?.Current?.ShelfCloseOnClickOutside ?? true) && !IsAnyWindowInCascadeActive())
+                                {
+                                    CloseEntireCascade();
+                                }
+                            }
+                        }));
+                    }, iconGlyph: "\uE712"));
+                }
+
+                menu.Closed += (_, __) =>
+                {
+                    if (openingShellMenu)
+                        return;
+
+                    _isShowingContextMenu = false;
+                    if ((_configService?.Current?.ShelfCloseOnClickOutside ?? true) && !IsAnyWindowInCascadeActive())
+                    {
+                        CloseEntireCascade();
+                    }
+                };
+
+                _isShowingContextMenu = true;
+                menu.PlacementTarget = entry.RowBorder;
+                menu.IsOpen = true;
             };
         }
 
@@ -1481,7 +1676,7 @@ namespace WinBins.Views
             var current = root;
             while (current != null)
             {
-                if (current.IsActive)
+                if (current.IsActive || current._isDraggingOut || current._isShowingContextMenu)
                     return true;
                 current = current._activeChild;
             }

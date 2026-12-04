@@ -40,6 +40,7 @@
   "bin.addMenu.taskbar": "작업 표시줄에서 실행 중 / 고정됨...",
   "bin.addMenu.installed": "설치된 앱 / Store 앱...",
   "bin.addMenu.appOrShortcut": "앱 또는 바로가기...",
+  "bin.addMenu.customCommand": "사용자 지정 명령 / 앱...",
   "bin.addMenu.folder": "폴더...",
   "bin.addMenu.url": "웹사이트 / URL...",
   "bin.addMenu.snippet": "빠른 텍스트 스니펫...",
@@ -143,6 +144,9 @@
   "picker.addAppsPlural": "앱 {0}개 추가",
   "picker.addItemsSingle": "항목 {0}개 추가",
   "picker.addItemsPlural": "항목 {0}개 추가",
+  "picker.editAfterAdd": "추가 후 속성 편집",
+  "picker.editAfterAddTooltip": "추가 직후 실행 인수, 시작 폴더, 관리자 실행 설정을 엽니다 (1개 선택 시)",
+  "dialog.addCustom.title": "사용자 지정 명령 / 앱 추가",
 
   "omni.placeholder": "모든 Bin에서 앱, 폴더, 웹사이트, 동작 검색...",
   "omni.empty": "일치하는 항목을 찾을 수 없습니다.",

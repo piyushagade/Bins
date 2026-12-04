@@ -2734,11 +2734,42 @@ namespace WinBins.Views
 
                 if (!isPackaged && !isSystemCmd)
                 {
-                    menu.Items.Add(FluentTheme.CreateMenuItem("Open file location", () =>
+                    string expandedTarget = Environment.ExpandEnvironmentVariables(item.TargetPath ?? string.Empty);
+                    bool isFolderTarget = item.Kind == BinItemKind.Folder ||
+                                          (!string.IsNullOrWhiteSpace(expandedTarget) && Directory.Exists(expandedTarget));
+
+                    if (!isFolderTarget)
                     {
-                        HidePopup();
-                        LauncherService.OpenItemLocation(item);
-                    }, iconGlyph: "\uE8B7"));
+                        menu.Items.Add(FluentTheme.CreateMenuItem("Open file location", () =>
+                        {
+                            HidePopup();
+                            LauncherService.OpenItemLocation(item);
+                        }, iconGlyph: "\uE8B7"));
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(expandedTarget) &&
+                        (File.Exists(expandedTarget) || Directory.Exists(expandedTarget)))
+                    {
+                        menu.Items.Add(FluentTheme.CreateMenuItem("Show more options", () =>
+                        {
+                            _suppressDeactivateClose = true;
+                            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
+                            {
+                                try
+                                {
+                                    ShellContextMenu.ShowAtCursor(this, expandedTarget);
+                                }
+                                finally
+                                {
+                                    _suppressDeactivateClose = false;
+                                    if (IsVisible && !IsActive)
+                                    {
+                                        HidePopup();
+                                    }
+                                }
+                            }));
+                        }, iconGlyph: "\uE712"));
+                    }
                 }
             }
 

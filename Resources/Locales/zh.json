@@ -40,6 +40,7 @@
   "bin.addMenu.taskbar": "任务栏运行中 / 已固定...",
   "bin.addMenu.installed": "已安装应用 / 商店应用...",
   "bin.addMenu.appOrShortcut": "应用或快捷方式...",
+  "bin.addMenu.customCommand": "自定义命令 / 应用...",
   "bin.addMenu.folder": "文件夹...",
   "bin.addMenu.url": "网站 / URL...",
   "bin.addMenu.snippet": "快捷文本片段...",
@@ -143,6 +144,9 @@
   "picker.addAppsPlural": "添加 {0} 个应用",
   "picker.addItemsSingle": "添加 {0} 个项目",
   "picker.addItemsPlural": "添加 {0} 个项目",
+  "picker.editAfterAdd": "添加后编辑属性",
+  "picker.editAfterAddTooltip": "添加后立即打开启动参数、起始目录和管理员权限设置（选择 1 项时）",
+  "dialog.addCustom.title": "添加自定义命令 / 应用",
 
   "omni.placeholder": "搜索所有 Bin 中的应用、文件夹、网站和操作...",
   "omni.empty": "未在你的 Bin 中找到匹配项目。",

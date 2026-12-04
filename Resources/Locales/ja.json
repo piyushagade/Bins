@@ -40,6 +40,7 @@
   "bin.addMenu.taskbar": "タスクバーで実行中 / ピン留め...",
   "bin.addMenu.installed": "インストール済み / Store アプリ...",
   "bin.addMenu.appOrShortcut": "アプリまたはショートカット...",
+  "bin.addMenu.customCommand": "カスタムコマンド / アプリ...",
   "bin.addMenu.folder": "フォルダー...",
   "bin.addMenu.url": "Web サイト / URL...",
   "bin.addMenu.snippet": "クイックテキストスニペット...",
@@ -143,6 +144,9 @@
   "picker.addAppsPlural": "{0} 件のアプリを追加",
   "picker.addItemsSingle": "{0} 件の項目を追加",
   "picker.addItemsPlural": "{0} 件の項目を追加",
+  "picker.editAfterAdd": "追加後にプロパティを編集",
+  "picker.editAfterAddTooltip": "追加直後に起動引数・作業フォルダー・管理者実行を編集します（1件選択時）",
+  "dialog.addCustom.title": "カスタムコマンド / アプリを追加",
 
   "omni.placeholder": "すべての Bin からアプリ、フォルダー、URL、アクションを検索...",
   "omni.empty": "一致する項目が Bin 内に見つかりませんでした。",

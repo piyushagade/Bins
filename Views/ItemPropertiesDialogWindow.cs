@@ -10,6 +10,7 @@ using System.Windows.Media;
 using Microsoft.Win32;
 using WinBins.Interop;
 using WinBins.Models;
+using WinBins.Services;
 
 namespace WinBins.Views
 {
@@ -18,6 +19,7 @@ namespace WinBins.Views
         private static readonly int[] DelayStepsMs = { 0, 250, 500, 1000, 2000, 3000, 5000 };
 
         private readonly BinItem _item;
+        private readonly bool _isAddMode;
         private readonly TextBox _nameBox;
         private readonly TextBox _targetBox;
         private readonly TextBox _argsBox;
@@ -37,9 +39,10 @@ namespace WinBins.Views
         private readonly TextBlock _winMinTxt;
         private readonly TextBlock _delayValueText;
 
-        public ItemPropertiesDialogWindow(BinItem item, IEnumerable<string> existingSections = null)
+        public ItemPropertiesDialogWindow(BinItem item, IEnumerable<string> existingSections = null, bool isAddMode = false)
         {
             _item = item ?? throw new ArgumentNullException(nameof(item));
+            _isAddMode = isAddMode;
             _selectedWindowStyle = item.WindowStyle;
             _selectedDelayMs = item.OpenAllDelayMs;
 
@@ -48,7 +51,7 @@ namespace WinBins.Views
             bool isWeb = item.Kind == BinItemKind.WebUrl || BinItem.IsWebUrl(item.TargetPath);
             bool isPackaged = item.Kind == BinItemKind.PackagedApp || BinItem.IsPackagedApp(item.TargetPath);
 
-            Title = $"Properties — {item.Name}";
+            Title = isAddMode ? L.T("dialog.addCustom.title") : $"Properties — {item.Name}";
             Width = 540;
             SizeToContent = SizeToContent.Height;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -246,11 +249,13 @@ namespace WinBins.Views
                 HorizontalAlignment = HorizontalAlignment.Right,
                 Margin = new Thickness(0, 18, 0, 0)
             };
-            var cancelBtn = FluentTheme.CreateButton("Cancel", padding: new Thickness(16, 6, 16, 6));
+            var cancelBtn = FluentTheme.CreateButton(L.T("common.cancel"), padding: new Thickness(16, 6, 16, 6));
             cancelBtn.Margin = new Thickness(0, 0, 8, 0);
+            cancelBtn.IsCancel = true;
             cancelBtn.Click += (_, __) => { DialogResult = false; Close(); };
 
-            var saveBtn = FluentTheme.CreateButton("Save", isPrimary: true, padding: new Thickness(20, 6, 20, 6));
+            var saveBtn = FluentTheme.CreateButton(_isAddMode ? L.T("common.add") : L.T("common.save"), isPrimary: true, padding: new Thickness(20, 6, 20, 6));
+            saveBtn.IsDefault = true;
             saveBtn.Click += Save_Click;
 
             footer.Children.Add(cancelBtn);
@@ -259,6 +264,11 @@ namespace WinBins.Views
 
             rootBorder.Child = root;
             Content = rootBorder;
+
+            if (_isAddMode)
+            {
+                Loaded += (_, __) => _targetBox?.Focus();
+            }
         }
 
         private static TextBlock CreateFieldLabel(string text, double topMargin = 12)
@@ -376,6 +386,10 @@ namespace WinBins.Views
             if (dlg.ShowDialog(this) == true)
             {
                 _targetBox.Text = dlg.FileName;
+                if (string.IsNullOrWhiteSpace(_nameBox.Text))
+                {
+                    _nameBox.Text = Path.GetFileNameWithoutExtension(dlg.FileName);
+                }
             }
         }
 
@@ -396,17 +410,33 @@ namespace WinBins.Views
 
         private void Save_Click(object sender, RoutedEventArgs e)
         {
-            string trimmedName = (_nameBox.Text ?? string.Empty).Trim();
-            if (string.IsNullOrEmpty(trimmedName))
+            string trimmedTarget = (_targetBox.Text ?? string.Empty).Trim();
+            if (_isAddMode && string.IsNullOrEmpty(trimmedTarget))
             {
-                _nameBox.Focus();
+                _targetBox.Focus();
                 return;
             }
 
-            _item.Name = trimmedName;
-            if (!_targetBox.IsReadOnly && !string.IsNullOrWhiteSpace(_targetBox.Text))
+            string trimmedName = (_nameBox.Text ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(trimmedName))
             {
-                _item.TargetPath = _targetBox.Text.Trim();
+                if (_isAddMode && !string.IsNullOrEmpty(trimmedTarget))
+                {
+                    trimmedName = Path.GetFileNameWithoutExtension(trimmedTarget.Trim('"'));
+                    if (string.IsNullOrWhiteSpace(trimmedName))
+                        trimmedName = trimmedTarget;
+                }
+                else
+                {
+                    _nameBox.Focus();
+                    return;
+                }
+            }
+
+            _item.Name = trimmedName;
+            if (!_targetBox.IsReadOnly && !string.IsNullOrWhiteSpace(trimmedTarget))
+            {
+                _item.TargetPath = trimmedTarget;
                 _item.Kind = BinItem.DetectKind(_item.TargetPath);
             }
 

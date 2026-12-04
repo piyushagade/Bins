@@ -77,7 +77,7 @@
       badge: "Smart Live",
       tabs: {
         Downloads: [
-          { name: "Bins-1.7.1.exe", glyph: "EXE", color: "#0EA5E9" },
+          { name: "Bins-1.7.2.exe", glyph: "EXE", color: "#0EA5E9" },
           { name: "Invoice.pdf", glyph: "PDF", color: "#E11D48" },
           { name: "Assets.zip", glyph: "ZIP", color: "#D97706" },
           { name: "Mockup.png", glyph: "PNG", color: "#8B5CF6" },
@@ -386,10 +386,13 @@
   // --------------------------------------------------------------------------
   const copySilentBtn = document.getElementById("copySilentBtn");
   const copySilentLabel = document.getElementById("copySilentLabel");
+  const silentCmdCode = document.getElementById("silentCmdCode");
+  const downloadBtnLabel = document.getElementById("downloadBtnLabel");
+  let currentSilentCommand = ".\\Bins-Setup-1.7.2-x64.exe /SILENT /NORESTART";
 
   copySilentBtn?.addEventListener("click", () => {
     navigator.clipboard
-      ?.writeText(".\\Bins-Setup-1.7.1-x64.exe /SILENT /NORESTART")
+      ?.writeText(currentSilentCommand)
       .then(() => {
         if (copySilentLabel) copySilentLabel.textContent = "Copied";
         setTimeout(() => {
@@ -514,10 +517,10 @@
   });
 
   // --------------------------------------------------------------------------
-  // Live VirusTotal Scan Badge (from latest GitHub Release notes)
+  // Live GitHub Release Links & VirusTotal Scan Badge (releases/latest)
   // --------------------------------------------------------------------------
-  const VT_CACHE_KEY = "bins-vt-latest-v1";
-  const VT_CACHE_TTL_MS = 10 * 60 * 1000;
+  const REL_CACHE_KEY = "bins-gh-release-latest-v2";
+  const REL_CACHE_TTL_MS = 10 * 60 * 1000;
   const heroVtWrap = document.getElementById("heroVtWrap");
   const heroVtLink = document.getElementById("heroVtLink");
   const heroVtScore = document.getElementById("heroVtScore");
@@ -551,14 +554,47 @@
     if (footerVtLink) footerVtLink.href = vt.url;
   }
 
-  (function loadVirusTotalBadge() {
+  function applyLatestRelease(data) {
+    if (!data) return;
+    if (data.tag) {
+      document.querySelectorAll("[data-version-text]").forEach((el) => {
+        el.textContent = data.tag;
+      });
+    }
+    if (data.exeUrl) {
+      document.querySelectorAll("[data-installer-link]").forEach((a) => {
+        a.setAttribute("href", data.exeUrl);
+      });
+      if (downloadBtnLabel && data.exeSize) {
+        const mb = (data.exeSize / (1024 * 1024)).toFixed(1);
+        downloadBtnLabel.textContent = `Download Setup (${mb} MB)`;
+      }
+      if (data.exeName) {
+        currentSilentCommand = `.\\${data.exeName} /SILENT /NORESTART`;
+        if (silentCmdCode) silentCmdCode.textContent = `${data.exeName} /SILENT`;
+      }
+    }
+    if (data.zipUrl) {
+      document.querySelectorAll("[data-portable-link]").forEach((a) => {
+        a.setAttribute("href", data.zipUrl);
+      });
+    }
+    if (data.shaUrl) {
+      document.querySelectorAll("[data-sha-link]").forEach((a) => {
+        a.setAttribute("href", data.shaUrl);
+      });
+    }
+    if (data.vt) renderVirusTotal(data.vt);
+  }
+
+  (function loadLatestRelease() {
     if (typeof fetch !== "function") return;
     try {
-      const cachedRaw = sessionStorage.getItem(VT_CACHE_KEY);
+      const cachedRaw = sessionStorage.getItem(REL_CACHE_KEY);
       if (cachedRaw) {
         const cached = JSON.parse(cachedRaw);
-        if (cached && Date.now() - cached.ts < VT_CACHE_TTL_MS && cached.data) {
-          renderVirusTotal(cached.data);
+        if (cached && Date.now() - cached.ts < REL_CACHE_TTL_MS && cached.data) {
+          applyLatestRelease(cached.data);
           return;
         }
       }
@@ -572,16 +608,35 @@
     })
       .then((r) => (r && r.ok ? r.json() : null))
       .then((rel) => {
-        if (!rel || typeof rel.body !== "string") return;
-        const tableMatch =
-          rel.body.match(/\|\s*`Bins-Setup-[^`]+`\s*\|\s*`[a-f0-9]+`\s*\|\s*([^|]+?)\s*\|\s*\[View Report\]\((https:\/\/www\.virustotal\.com\/gui\/file\/[a-f0-9]+)\)\s*\|/i) ||
-          rel.body.match(/\*\*VirusTotal[^*]*:\*\*\s*\[([^\]]+)\]\((https:\/\/www\.virustotal\.com\/gui\/file\/[a-f0-9]+)\)/i);
-        if (!tableMatch) return;
-        const data = { summary: tableMatch[1].trim(), url: tableMatch[2], tag: rel.tag_name || "" };
+        if (!rel || !rel.tag_name) return;
+        const assets = Array.isArray(rel.assets) ? rel.assets : [];
+        const exeAsset = assets.find((a) => a.name && a.name.endsWith(".exe"));
+        const zipAsset = assets.find((a) => a.name && a.name.endsWith(".zip"));
+        const shaAsset = assets.find((a) => a.name === "SHA256SUMS.txt");
+
+        let vt = null;
+        if (typeof rel.body === "string") {
+          const tableMatch =
+            rel.body.match(/\|\s*`Bins-Setup-[^`]+`\s*\|\s*`[a-f0-9]+`\s*\|\s*([^|]+?)\s*\|\s*\[View Report\]\((https:\/\/www\.virustotal\.com\/gui\/file\/[a-f0-9]+)\)\s*\|/i) ||
+            rel.body.match(/\*\*VirusTotal[^*]*:\*\*\s*\[([^\]]+)\]\((https:\/\/www\.virustotal\.com\/gui\/file\/[a-f0-9]+)\)/i);
+          if (tableMatch) {
+            vt = { summary: tableMatch[1].trim(), url: tableMatch[2], tag: rel.tag_name };
+          }
+        }
+
+        const data = {
+          tag: rel.tag_name,
+          exeUrl: exeAsset?.browser_download_url || "",
+          exeName: exeAsset?.name || "",
+          exeSize: exeAsset?.size || 0,
+          zipUrl: zipAsset?.browser_download_url || "",
+          shaUrl: shaAsset?.browser_download_url || "",
+          vt
+        };
         try {
-          sessionStorage.setItem(VT_CACHE_KEY, JSON.stringify({ ts: Date.now(), data }));
+          sessionStorage.setItem(REL_CACHE_KEY, JSON.stringify({ ts: Date.now(), data }));
         } catch (_) {}
-        renderVirusTotal(data);
+        applyLatestRelease(data);
       })
       .catch(() => {})
       .finally(() => {

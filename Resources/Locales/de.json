@@ -40,6 +40,7 @@
   "bin.addMenu.taskbar": "Geöffnet / An Taskleiste angeheftet...",
   "bin.addMenu.installed": "Installierte App / Store-App...",
   "bin.addMenu.appOrShortcut": "App oder Verknüpfung...",
+  "bin.addMenu.customCommand": "Benutzerdefinierter Befehl / App...",
   "bin.addMenu.folder": "Ordner...",
   "bin.addMenu.url": "Website / URL...",
   "bin.addMenu.snippet": "Schnelltext-Snippet...",
@@ -143,6 +144,9 @@
   "picker.addAppsPlural": "{0} Apps hinzufügen",
   "picker.addItemsSingle": "{0} Element hinzufügen",
   "picker.addItemsPlural": "{0} Elemente hinzufügen",
+  "picker.editAfterAdd": "Eigenschaften danach bearbeiten",
+  "picker.editAfterAddTooltip": "Startparameter, Arbeitsverzeichnis und Admin-Modus direkt nach dem Hinzufügen öffnen (bei 1 Element)",
+  "dialog.addCustom.title": "Benutzerdefinierten Befehl / App hinzufügen",
 
   "omni.placeholder": "Apps, Ordner, Websites und Aktionen in allen Bins durchsuchen...",
   "omni.empty": "Keine passenden Elemente in deinen Bins gefunden.",

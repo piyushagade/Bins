@@ -1179,6 +1179,25 @@ kbd {
   font-size: 0.95rem;
 }
 
+.download-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.btn-secondary {
+  background: var(--surface-hover);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+  border-color: var(--border-strong, var(--accent));
+  background: var(--surface);
+}
+
 .download-sub {
   margin-top: 20px;
   display: flex;

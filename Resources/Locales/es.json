@@ -40,6 +40,7 @@
   "bin.addMenu.taskbar": "En ejecución / Anclados en la barra...",
   "bin.addMenu.installed": "Aplicación instalada / Store...",
   "bin.addMenu.appOrShortcut": "Aplicación o acceso directo...",
+  "bin.addMenu.customCommand": "Comando / App personalizada...",
   "bin.addMenu.folder": "Carpeta...",
   "bin.addMenu.url": "Sitio web / URL...",
   "bin.addMenu.snippet": "Fragmento de texto rápido...",
@@ -143,6 +144,9 @@
   "picker.addAppsPlural": "Añadir {0} apps",
   "picker.addItemsSingle": "Añadir {0} elemento",
   "picker.addItemsPlural": "Añadir {0} elementos",
+  "picker.editAfterAdd": "Editar propiedades al añadir",
+  "picker.editAfterAddTooltip": "Abrir argumentos, carpeta de inicio y Ejecutar como admin justo después de añadir (con 1 elemento)",
+  "dialog.addCustom.title": "Añadir comando / app personalizada",
 
   "omni.placeholder": "Buscar apps, carpetas, sitios web y acciones en todos los Bins...",
   "omni.empty": "No se encontraron elementos coincidentes en tus Bins.",

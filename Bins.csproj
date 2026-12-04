@@ -74,6 +74,7 @@
     <Compile Include="Program.cs" />
     <Compile Include="Models\BinModels.cs" />
     <Compile Include="Interop\Win32Interop.cs" />
+    <Compile Include="Interop\ShellContextMenu.cs" />
     <Compile Include="Services\ConfigService.cs" />
     <Compile Include="Services\LocalizationService.cs" />
     <Compile Include="Services\IconService.cs" />

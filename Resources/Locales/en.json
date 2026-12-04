@@ -40,6 +40,7 @@
   "bin.addMenu.taskbar": "Running / Pinned on Taskbar...",
   "bin.addMenu.installed": "Installed / Store App...",
   "bin.addMenu.appOrShortcut": "App or Shortcut...",
+  "bin.addMenu.customCommand": "Custom Command / App...",
   "bin.addMenu.folder": "Folder...",
   "bin.addMenu.url": "Website / URL...",
   "bin.addMenu.snippet": "Quick Text Snippet...",
@@ -143,6 +144,9 @@
   "picker.addAppsPlural": "Add {0} Apps",
   "picker.addItemsSingle": "Add {0} Item",
   "picker.addItemsPlural": "Add {0} Items",
+  "picker.editAfterAdd": "Edit properties after adding",
+  "picker.editAfterAddTooltip": "Open launch arguments, Start-in directory, and Run as Admin right after adding (when 1 item is selected)",
+  "dialog.addCustom.title": "Add Custom Command / App",
 
   "omni.placeholder": "Search apps, folders, websites, and actions across all Bins...",
   "omni.empty": "No matching items found across your Bins.",

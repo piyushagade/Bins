@@ -202,6 +202,7 @@ namespace WinBins.Views
         private CheckBox _shelfCloseOnClickOutsideToggle;
         private ComboBox _shelfBottomColsCombo;
         private ComboBox _shelfBottomRowsCombo;
+        private ComboBox _shelfMenuMaxWidthCombo;
         private ComboBox _shelfBottomIconSizeCombo;
         private ComboBox _shelfBottomDensityCombo;
         private CheckBox _shelfBottomLabelsToggle;
@@ -687,6 +688,11 @@ namespace WinBins.Views
                         _shelfBottomDensityCombo.SelectedIndex = (int)_configService.Current.ShelfBottomDensity;
                     if (_shelfBottomLabelsToggle != null)
                         _shelfBottomLabelsToggle.IsChecked = _configService.Current.ShelfBottomShowLabels;
+                    if (_shelfMenuMaxWidthCombo != null)
+                    {
+                        int mw = _configService.Current.ShelfMenuMaxWidth;
+                        _shelfMenuMaxWidthCombo.SelectedIndex = mw <= 340 ? 0 : mw <= 440 ? 1 : mw <= 560 ? 2 : 3;
+                    }
 
                     if (_shelfHotkeyLabel != null && _shelfHotkeyBtn != null && _clearShelfHotkeyBtn != null)
                     {
@@ -2362,6 +2368,23 @@ namespace WinBins.Views
                 "Fixed columns and max visible rows for Bottom bar Bins before vertical scrolling",
                 bottomGridControls));
 
+            _shelfMenuMaxWidthCombo = new ComboBox
+            {
+                Width = 152,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            _shelfMenuMaxWidthCombo.Items.Add("340 px (Default)");
+            _shelfMenuMaxWidthCombo.Items.Add("440 px (Medium)");
+            _shelfMenuMaxWidthCombo.Items.Add("560 px (Wide)");
+            _shelfMenuMaxWidthCombo.Items.Add("700 px (Extra Wide)");
+            _shelfMenuMaxWidthCombo.SelectedIndex = 0;
+            _shelfMenuMaxWidthCombo.SelectionChanged += (_, __) => GlobalSetting_Changed(_shelfMenuMaxWidthCombo, new RoutedEventArgs());
+            configPanel.Children.Add(CreateSettingsCard(
+                "\uE740",
+                "Shelf menu max width",
+                "Maximum width for Shelf lists and cascading submenus before truncating long names",
+                _shelfMenuMaxWidthCombo));
+
             _shelfBottomIconSizeCombo = new ComboBox
             {
                 Width = 132,
@@ -3347,9 +3370,21 @@ namespace WinBins.Views
             {
                 new ReleaseNotesEntry
                 {
+                    Version = "v1.7.2",
+                    Headline = "Native Shell Context Menu, Custom Commands & PiP Filtering",
+                    IsLatest = true,
+                    Highlights = new[]
+                    {
+                        "Added native Windows Explorer shell right-click context menu (IContextMenu) support for files and folders directly inside Shelf and Bin flyouts.",
+                        "Added 'Custom Command / App...' creation and an 'Edit properties after adding' option in the app picker.",
+                        "Added configurable Shelf menu max width (260–800 px) and ignored floating browser Picture-in-Picture overlays in taskbar running-app tracking."
+                    }
+                },
+                new ReleaseNotesEntry
+                {
                     Version = "v1.7.1",
                     Headline = "Rock-Solid Taskbar Running Indicators",
-                    IsLatest = true,
+                    IsLatest = false,
                     Highlights = new[]
                     {
                         "Fixed intermittent taskbar running-app indicator dropouts via improved UIA taskbar rect merging, Z-order hooks/guards, and Windows 11 XAML shell window exclusions."
@@ -5486,6 +5521,7 @@ namespace WinBins.Views
             menu.Items.Add(FluentTheme.CreateMenuItem(L.T("bin.addMenu.taskbar"), () => AddFromTaskbar_Click(null, null), iconGlyph: "\uE718"));
             menu.Items.Add(FluentTheme.CreateMenuItem(L.T("bin.addMenu.installed"), () => AddFromStartMenu_Click(null, null), iconGlyph: "\uE737"));
             menu.Items.Add(FluentTheme.CreateMenuItem(L.T("bin.addMenu.appOrShortcut"), () => AddAppOrShortcut_Click(null, null), iconGlyph: "\uE7C3"));
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("bin.addMenu.customCommand"), () => AddCustomCommand_Click(), iconGlyph: "\uE756"));
             menu.Items.Add(FluentTheme.CreateMenuItem(L.T("bin.addMenu.folder"), () => AddFolder_Click(null, null), iconGlyph: "\uE8B7"));
             menu.Items.Add(FluentTheme.CreateMenuItem(L.T("bin.addMenu.url"), () => AddUrl_Click(null, null), iconGlyph: "\uE774"));
             menu.Items.Add(FluentTheme.CreateMenuItem(L.T("bin.addMenu.snippet"), () => AddSnippet_Click(), iconGlyph: "\uE8C8"));
@@ -6306,7 +6342,11 @@ namespace WinBins.Views
             var picker = new StartMenuPickerWindow(_iconService, AppPickerMode.TaskbarRunningAndPinned) { Owner = this };
             if (picker.ShowDialog() == true && picker.SelectedApps.Count > 0)
             {
-                AddDiscoveredAppsToSelectedBin(picker.SelectedApps);
+                BinItem lastAdded = AddDiscoveredAppsToSelectedBin(picker.SelectedApps);
+                if (picker.EditPropertiesAfterAdd && lastAdded != null)
+                {
+                    OpenItemPropertiesFor(lastAdded);
+                }
             }
         }
 
@@ -6318,15 +6358,58 @@ namespace WinBins.Views
             var picker = new StartMenuPickerWindow(_iconService, AppPickerMode.StartMenuAndStore) { Owner = this };
             if (picker.ShowDialog() == true && picker.SelectedApps.Count > 0)
             {
-                AddDiscoveredAppsToSelectedBin(picker.SelectedApps);
+                BinItem lastAdded = AddDiscoveredAppsToSelectedBin(picker.SelectedApps);
+                if (picker.EditPropertiesAfterAdd && lastAdded != null)
+                {
+                    OpenItemPropertiesFor(lastAdded);
+                }
             }
         }
 
-        private void AddDiscoveredAppsToSelectedBin(IEnumerable<DiscoveredAppEntry> apps)
+        private void AddCustomCommand_Click()
         {
-            if (_selectedBin == null || apps == null)
+            if (_selectedBin == null)
                 return;
 
+            var newItem = new BinItem
+            {
+                Kind = BinItemKind.Application
+            };
+
+            var sections = (_selectedBin.Items ?? new List<BinItem>())
+                .Select(i => i?.Section)
+                .Where(s => !string.IsNullOrWhiteSpace(s));
+
+            var dlg = new ItemPropertiesDialogWindow(newItem, sections, isAddMode: true) { Owner = this };
+            if (dlg.ShowDialog() == true)
+            {
+                _selectedBin.Items.Add(newItem);
+                SaveAndSyncSelectedBin(bumpIcon: true);
+            }
+        }
+
+        private void OpenItemPropertiesFor(BinItem item)
+        {
+            if (_selectedBin == null || item == null)
+                return;
+
+            var sections = (_selectedBin.Items ?? new List<BinItem>())
+                .Select(i => i?.Section)
+                .Where(s => !string.IsNullOrWhiteSpace(s));
+
+            var dlg = new ItemPropertiesDialogWindow(item, sections) { Owner = this };
+            if (dlg.ShowDialog() == true)
+            {
+                SaveAndSyncSelectedBin(bumpIcon: true);
+            }
+        }
+
+        private BinItem AddDiscoveredAppsToSelectedBin(IEnumerable<DiscoveredAppEntry> apps)
+        {
+            if (_selectedBin == null || apps == null)
+                return null;
+
+            BinItem lastAdded = null;
             foreach (var app in apps)
             {
                 BinItem item = (app.IsPackagedApp || BinItem.IsPackagedApp(app.ShortcutPath))
@@ -6338,8 +6421,10 @@ namespace WinBins.Views
                     item.Arguments = app.Arguments;
                 }
                 _selectedBin.Items.Add(item);
+                lastAdded = item;
             }
             SaveAndSyncSelectedBin(bumpIcon: true);
+            return lastAdded;
         }
 
         private void AddAppOrShortcut_Click(object sender, RoutedEventArgs e)
@@ -6926,6 +7011,11 @@ namespace WinBins.Views
             if (_shelfBottomLabelsToggle != null)
             {
                 _configService.Current.ShelfBottomShowLabels = _shelfBottomLabelsToggle.IsChecked == true;
+            }
+            if (_shelfMenuMaxWidthCombo != null && _shelfMenuMaxWidthCombo.SelectedIndex >= 0)
+            {
+                int[] widths = { 340, 440, 560, 700 };
+                _configService.Current.ShelfMenuMaxWidth = widths[Math.Min(3, _shelfMenuMaxWidthCombo.SelectedIndex)];
             }
             _onShelfConfigChanged?.Invoke();
 
