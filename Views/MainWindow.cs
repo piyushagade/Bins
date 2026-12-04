@@ -3370,9 +3370,19 @@ namespace WinBins.Views
             {
                 new ReleaseNotesEntry
                 {
+                    Version = "v1.7.5",
+                    Headline = "Polish Language Support (Polski)",
+                    IsLatest = true,
+                    Highlights = new[]
+                    {
+                        "Added full Polish (Polski) UI localization, expanding Bins to 9 built-in languages selectable from Settings and the first-run Language Picker."
+                    }
+                },
+                new ReleaseNotesEntry
+                {
                     Version = "v1.7.4",
                     Headline = "Compact Windows 11-Style Tile Context Menus",
-                    IsLatest = true,
+                    IsLatest = false,
                     Highlights = new[]
                     {
                         "Redesigned the Bin tile right-click menu into 3 crisp groups (Window & Launch, File & Shell, Tile Management) with a compact Windows 11-style bottom icon toolbar for Rename, Change icon, Move earlier/later, and Properties.",

@@ -32,6 +32,7 @@ namespace WinBins.Views
             new LangChoice { Code = "es", NativeName = "Español",  EnglishName = "Spanish",  WelcomeTitle = "Bienvenido a Bins",    Subtitle = "Elige tu idioma preferido para comenzar.",       ContinueLabel = "Continuar" },
             new LangChoice { Code = "fr", NativeName = "Français", EnglishName = "French",   WelcomeTitle = "Bienvenue dans Bins",  Subtitle = "Choisissez votre langue pour commencer.",        ContinueLabel = "Continuer" },
             new LangChoice { Code = "de", NativeName = "Deutsch",  EnglishName = "German",   WelcomeTitle = "Willkommen bei Bins",  Subtitle = "Wähle deine bevorzugte Sprache aus.",            ContinueLabel = "Weiter" },
+            new LangChoice { Code = "pl", NativeName = "Polski",   EnglishName = "Polish",   WelcomeTitle = "Witamy w Bins",        Subtitle = "Wybierz preferowany język, aby rozpocząć.",      ContinueLabel = "Kontynuuj" },
             new LangChoice { Code = "ja", NativeName = "日本語",    EnglishName = "Japanese", WelcomeTitle = "Bins へようこそ",        Subtitle = "使用する言語を選択してください。",                   ContinueLabel = "続行" },
             new LangChoice { Code = "ko", NativeName = "한국어",    EnglishName = "Korean",   WelcomeTitle = "Bins에 오신 것을 환영합니다", Subtitle = "시작할 언어를 선택하세요.",                    ContinueLabel = "계속" },
             new LangChoice { Code = "zh", NativeName = "中文",      EnglishName = "Chinese",  WelcomeTitle = "欢迎使用 Bins",          Subtitle = "请选择您的首选显示语言。",                          ContinueLabel = "继续" },

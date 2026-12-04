@@ -36,7 +36,7 @@ Organize apps, Microsoft Store apps, folders, websites, Smart Live Folders, quic
 ### Mosaic Icons, Badges & Per-Bin Styling
 - **5 Icon Styles:** **2×2 Grid Mosaic**, **3×3 Mini-Grid**, **Fanned Stack** (layered tilted cards), **Emoji / Monogram Badge** (tinted gradient squircle with custom emoji or 1–3 letter monogram), or **Custom Icon** (built-in Windows 11 icon gallery or any `.ico`, `.png`, `.jpg`, `.bmp`, `.exe`, `.dll`).
 - **Color Tints & Backplates:** Optional frosted rounded squircle icon backplate and Windows 11 accent color tints (`Blue`, `Cyan`, `Emerald`, `Amber`, `Rose`, `Purple`, `Pink`) across taskbar icons, flyout titles, category pills, and running indicators.
-- **Fluent Appearance & Multi-Language UI:** Choose **Acrylic**, **Mica**, or **Solid** flyout backdrops, adjust **Flyout surface opacity** (`40%–100%`), scale **Tile icon size** (`24` / `32` / `40` / `48 px`), enjoy a custom Fluent system tray menu, follow **Dark / Light / System** themes, and switch across **8 languages** (EN, DE, ES, FR, HI, JA, KO, ZH).
+- **Fluent Appearance & Multi-Language UI:** Choose **Acrylic**, **Mica**, or **Solid** flyout backdrops, adjust **Flyout surface opacity** (`40%–100%`), scale **Tile icon size** (`24` / `32` / `40` / `48 px`), enjoy a custom Fluent system tray menu, follow **Dark / Light / System** themes, and switch across **9 languages** (EN, DE, ES, FR, HI, JA, KO, PL, ZH).
 
 ### Apps, Live Folders, Snippets, Sub-Bins & System Utilities
 - **Unified App Picker:** Add classic Start Menu apps and packaged **Microsoft Store / UWP apps** (`shell:AppsFolder`), `.exe` apps, `.lnk` / `.url` shortcuts, scripts, documents, or **Folders** with **Quick Folder Peek**.

@@ -54,6 +54,7 @@ namespace WinBins.Services
             new LanguageOption("es", "Español (Spanish)"),
             new LanguageOption("fr", "Français (French)"),
             new LanguageOption("de", "Deutsch (German)"),
+            new LanguageOption("pl", "Polski (Polish)"),
             new LanguageOption("ja", "日本語 (Japanese)"),
             new LanguageOption("ko", "한국어 (Korean)"),
             new LanguageOption("zh", "中文 (Chinese)"),
@@ -62,7 +63,7 @@ namespace WinBins.Services
 
         private static readonly HashSet<string> SupportedConcreteCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "en", "es", "fr", "de", "ja", "ko", "zh", "hi"
+            "en", "es", "fr", "de", "pl", "ja", "ko", "zh", "hi"
         };
 
         public static void Initialize(string languageCode = "auto")

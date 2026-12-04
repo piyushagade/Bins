@@ -113,6 +113,7 @@
     <EmbeddedResource Include="Resources\Locales\es.json" />
     <EmbeddedResource Include="Resources\Locales\fr.json" />
     <EmbeddedResource Include="Resources\Locales\de.json" />
+    <EmbeddedResource Include="Resources\Locales\pl.json" />
     <EmbeddedResource Include="Resources\Locales\ja.json" />
     <EmbeddedResource Include="Resources\Locales\ko.json" />
     <EmbeddedResource Include="Resources\Locales\zh.json" />
