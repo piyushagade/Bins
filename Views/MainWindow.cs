@@ -1848,7 +1848,7 @@ namespace WinBins.Views
             controlsRows.Children.Add(CreateSettingsRowDivider());
 
             _addToShelfToggle = FluentTheme.CreateToggleCheckBox(null, false);
-            _addToShelfToggle.ToolTip = "Include this Bin in your cursor-triggered Shelf menu";
+            _addToShelfToggle.ToolTip = L.T("bin.addToShelfTooltip");
             _addToShelfToggle.Checked += (_, __) =>
             {
                 if (_updatingUi || _selectedBin == null) return;
@@ -1861,11 +1861,11 @@ namespace WinBins.Views
                 _selectedBin.IncludeInShelf = false;
                 SaveAndSyncSelectedBin(bumpIcon: false);
             };
-            controlsRows.Children.Add(CreateFlyoutSettingRow("Add to Shelf", _addToShelfToggle));
+            controlsRows.Children.Add(CreateFlyoutSettingRow(L.T("bin.addToShelf"), _addToShelfToggle));
             controlsRows.Children.Add(CreateSettingsRowDivider());
 
             _shelfShowAtRootToggle = FluentTheme.CreateToggleCheckBox(null, false);
-            _shelfShowAtRootToggle.ToolTip = "Place this Bin's items directly at the top level of Shelf instead of a submenu";
+            _shelfShowAtRootToggle.ToolTip = L.T("bin.shelfTopLevelTooltip");
             _shelfShowAtRootToggle.Checked += (_, __) =>
             {
                 if (_updatingUi || _selectedBin == null) return;
@@ -1878,7 +1878,7 @@ namespace WinBins.Views
                 _selectedBin.ShelfShowItemsAtRoot = false;
                 SaveAndSyncSelectedBin(bumpIcon: false);
             };
-            controlsRows.Children.Add(CreateFlyoutSettingRow("Shelf: top-level items", _shelfShowAtRootToggle));
+            controlsRows.Children.Add(CreateFlyoutSettingRow(L.T("bin.shelfTopLevel"), _shelfShowAtRootToggle));
 
             controlsCard.Child = controlsRows;
             sectionsStack.Children.Add(controlsCard);
@@ -2090,7 +2090,7 @@ namespace WinBins.Views
             var titleStack = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
             titleStack.Children.Add(new TextBlock
             {
-                Text = "Shelf",
+                Text = L.T("shelf.title"),
                 FontFamily = FluentTheme.DisplayFont,
                 FontSize = 24,
                 FontWeight = FontWeights.SemiBold,
@@ -2098,7 +2098,7 @@ namespace WinBins.Views
             });
             titleStack.Children.Add(new TextBlock
             {
-                Text = "Manage which Bins appear in your cursor-triggered Shelf and customize how it opens",
+                Text = L.T("shelf.subtitle"),
                 FontSize = 12.5,
                 Foreground = FluentTheme.TextSecondary,
                 TextWrapping = TextWrapping.Wrap,
@@ -2111,8 +2111,8 @@ namespace WinBins.Views
             _shelfEnabledToggle.Unchecked += GlobalSetting_Changed;
             panel.Children.Add(CreateSettingsCard(
                 "\uE8A9",
-                "Enable Shelf",
-                "Summon your selected Bins as a fast launcher menu right at your mouse cursor without using taskbar space",
+                L.T("shelf.enable.title"),
+                L.T("shelf.enable.desc"),
                 _shelfEnabledToggle));
 
             _shelfConfigContainer = new StackPanel();
@@ -2122,7 +2122,7 @@ namespace WinBins.Views
             // --- BINS ON SHELF ---
             var binsHeaderDock = new DockPanel { Margin = new Thickness(0, 4, 0, 8) };
             var bulkBtns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            var addAllBtn = FluentTheme.CreateButton("Add all", isPrimary: false, isSubtle: false, padding: new Thickness(10, 4, 10, 4));
+            var addAllBtn = FluentTheme.CreateButton(L.T("shelf.bins.addAll"), isPrimary: false, isSubtle: false, padding: new Thickness(10, 4, 10, 4));
             addAllBtn.Margin = new Thickness(0, 0, 6, 0);
             addAllBtn.Click += (_, __) =>
             {
@@ -2136,7 +2136,7 @@ namespace WinBins.Views
             };
             bulkBtns.Children.Add(addAllBtn);
 
-            var removeAllBtn = FluentTheme.CreateButton("Remove all", isPrimary: false, isSubtle: false, padding: new Thickness(10, 4, 10, 4));
+            var removeAllBtn = FluentTheme.CreateButton(L.T("shelf.bins.removeAll"), isPrimary: false, isSubtle: false, padding: new Thickness(10, 4, 10, 4));
             removeAllBtn.Click += (_, __) =>
             {
                 if (_configService.Current?.Bins == null) return;
@@ -2151,7 +2151,7 @@ namespace WinBins.Views
             DockPanel.SetDock(bulkBtns, Dock.Right);
             binsHeaderDock.Children.Add(bulkBtns);
 
-            binsHeaderDock.Children.Add(CreateSettingsSectionHeader("Bins on Shelf"));
+            binsHeaderDock.Children.Add(CreateSettingsSectionHeader(L.T("shelf.bins.header")));
             configPanel.Children.Add(binsHeaderDock);
 
             var binsCard = new Border
@@ -2168,7 +2168,7 @@ namespace WinBins.Views
             configPanel.Children.Add(binsCard);
 
             // --- TRIGGER ---
-            configPanel.Children.Add(CreateSettingsSectionHeader("Trigger"));
+            configPanel.Children.Add(CreateSettingsSectionHeader(L.T("shelf.trigger.header")));
 
             var mouseCard = new Border
             {
@@ -2199,14 +2199,14 @@ namespace WinBins.Views
             var mouseTextStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             mouseTextStack.Children.Add(new TextBlock
             {
-                Text = "Mouse button trigger",
+                Text = L.T("shelf.trigger.mouse.title"),
                 FontSize = 13.5,
                 FontWeight = FontWeights.Medium,
                 Foreground = FluentTheme.TextPrimary
             });
             mouseTextStack.Children.Add(new TextBlock
             {
-                Text = "Click a mouse button (optionally while holding modifier keys) anywhere to open Shelf at the cursor",
+                Text = L.T("shelf.trigger.mouse.desc"),
                 FontSize = 11.5,
                 Foreground = FluentTheme.TextSecondary,
                 TextWrapping = TextWrapping.Wrap,
@@ -2228,10 +2228,10 @@ namespace WinBins.Views
                 Margin = new Thickness(0, 0, 12, 0),
                 VerticalAlignment = VerticalAlignment.Center
             };
-            _shelfMouseCombo.Items.Add("Disabled");
-            _shelfMouseCombo.Items.Add("Middle Click");
-            _shelfMouseCombo.Items.Add("Mouse Button 4");
-            _shelfMouseCombo.Items.Add("Mouse Button 5");
+            _shelfMouseCombo.Items.Add(L.T("shelf.trigger.mouse.disabled"));
+            _shelfMouseCombo.Items.Add(L.T("shelf.trigger.mouse.middle"));
+            _shelfMouseCombo.Items.Add(L.T("shelf.trigger.mouse.button4"));
+            _shelfMouseCombo.Items.Add(L.T("shelf.trigger.mouse.button5"));
             _shelfMouseCombo.SelectedIndex = 1;
             _shelfMouseCombo.SelectionChanged += (_, __) => GlobalSetting_Changed(_shelfMouseCombo, new RoutedEventArgs());
             mouseTriggerPanel.Children.Add(_shelfMouseCombo);
@@ -2260,14 +2260,14 @@ namespace WinBins.Views
             var shelfHotkeyControls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             _shelfHotkeyLabel = new TextBlock
             {
-                Text = "Set shortcut...",
+                Text = L.T("shelf.trigger.hotkey.set"),
                 FontSize = 12,
                 Foreground = FluentTheme.TextSecondary,
                 VerticalAlignment = VerticalAlignment.Center
             };
             _shelfHotkeyBtn = FluentTheme.CreateButton("", padding: new Thickness(10, 5, 10, 5));
             _shelfHotkeyBtn.Content = _shelfHotkeyLabel;
-            _shelfHotkeyBtn.ToolTip = "Click and press a global keyboard shortcut to open Shelf at your cursor";
+            _shelfHotkeyBtn.ToolTip = L.T("shelf.trigger.hotkey.tooltip");
             _shelfHotkeyBtn.Click += (_, __) =>
             {
                 _isRecordingShelfHotkey = !_isRecordingShelfHotkey;
@@ -2279,7 +2279,7 @@ namespace WinBins.Views
             };
             shelfHotkeyControls.Children.Add(_shelfHotkeyBtn);
 
-            _clearShelfHotkeyBtn = FluentTheme.CreateIconButton("\uE711", "Clear Shelf shortcut", size: 28, iconSize: 10);
+            _clearShelfHotkeyBtn = FluentTheme.CreateIconButton("\uE711", L.T("shelf.trigger.hotkey.clearTooltip"), size: 28, iconSize: 10);
             _clearShelfHotkeyBtn.Margin = new Thickness(6, 0, 0, 0);
             _clearShelfHotkeyBtn.Click += (_, __) =>
             {
@@ -2297,20 +2297,20 @@ namespace WinBins.Views
 
             configPanel.Children.Add(CreateSettingsCard(
                 "\uE765",
-                "Keyboard shortcut",
-                "Optional global hotkey to open Shelf at the current cursor position",
+                L.T("shelf.trigger.hotkey.title"),
+                L.T("shelf.trigger.hotkey.desc"),
                 shelfHotkeyControls));
 
             // --- BEHAVIOR ---
-            configPanel.Children.Add(CreateSettingsSectionHeader("Behavior"));
+            configPanel.Children.Add(CreateSettingsSectionHeader(L.T("shelf.behavior.header")));
 
             _shelfCloseOnLaunchToggle = FluentTheme.CreateToggleCheckBox(null, true);
             _shelfCloseOnLaunchToggle.Checked += GlobalSetting_Changed;
             _shelfCloseOnLaunchToggle.Unchecked += GlobalSetting_Changed;
             configPanel.Children.Add(CreateSettingsCard(
                 "\uE8BB",
-                "Close Shelf after launching",
-                "Automatically dismiss Shelf as soon as you launch an app or item",
+                L.T("shelf.closeOnLaunch.title"),
+                L.T("shelf.closeOnLaunch.desc"),
                 _shelfCloseOnLaunchToggle));
 
             _shelfCloseOnClickOutsideToggle = FluentTheme.CreateToggleCheckBox(null, true);
@@ -2318,14 +2318,14 @@ namespace WinBins.Views
             _shelfCloseOnClickOutsideToggle.Unchecked += GlobalSetting_Changed;
             configPanel.Children.Add(CreateSettingsCard(
                 "\uE8A7",
-                "Close Shelf when clicking outside",
-                "Dismiss Shelf automatically when clicking away from the menu",
+                L.T("shelf.closeOnOutside.title"),
+                L.T("shelf.closeOnOutside.desc"),
                 _shelfCloseOnClickOutsideToggle));
 
             var bottomGridControls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             bottomGridControls.Children.Add(new TextBlock
             {
-                Text = "Columns",
+                Text = L.T("shelf.bottomGrid.columns"),
                 FontSize = 12,
                 Foreground = FluentTheme.TextSecondary,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -2345,7 +2345,7 @@ namespace WinBins.Views
 
             bottomGridControls.Children.Add(new TextBlock
             {
-                Text = "Max rows",
+                Text = L.T("shelf.bottomGrid.maxRows"),
                 FontSize = 12,
                 Foreground = FluentTheme.TextSecondary,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -2364,8 +2364,8 @@ namespace WinBins.Views
 
             configPanel.Children.Add(CreateSettingsCard(
                 "\uF0E2",
-                "Bottom bar grid",
-                "Fixed columns and max visible rows for Bottom bar Bins before vertical scrolling",
+                L.T("shelf.bottomGrid.title"),
+                L.T("shelf.bottomGrid.desc"),
                 bottomGridControls));
 
             _shelfMenuMaxWidthCombo = new ComboBox
@@ -2373,16 +2373,16 @@ namespace WinBins.Views
                 Width = 152,
                 VerticalAlignment = VerticalAlignment.Center
             };
-            _shelfMenuMaxWidthCombo.Items.Add("340 px (Default)");
-            _shelfMenuMaxWidthCombo.Items.Add("440 px (Medium)");
-            _shelfMenuMaxWidthCombo.Items.Add("560 px (Wide)");
-            _shelfMenuMaxWidthCombo.Items.Add("700 px (Extra Wide)");
+            _shelfMenuMaxWidthCombo.Items.Add(L.T("shelf.maxWidth.default"));
+            _shelfMenuMaxWidthCombo.Items.Add(L.T("shelf.maxWidth.medium"));
+            _shelfMenuMaxWidthCombo.Items.Add(L.T("shelf.maxWidth.wide"));
+            _shelfMenuMaxWidthCombo.Items.Add(L.T("shelf.maxWidth.extraWide"));
             _shelfMenuMaxWidthCombo.SelectedIndex = 0;
             _shelfMenuMaxWidthCombo.SelectionChanged += (_, __) => GlobalSetting_Changed(_shelfMenuMaxWidthCombo, new RoutedEventArgs());
             configPanel.Children.Add(CreateSettingsCard(
                 "\uE740",
-                "Shelf menu max width",
-                "Maximum width for Shelf lists and cascading submenus before truncating long names",
+                L.T("shelf.maxWidth.title"),
+                L.T("shelf.maxWidth.desc"),
                 _shelfMenuMaxWidthCombo));
 
             _shelfBottomIconSizeCombo = new ComboBox
@@ -2390,16 +2390,16 @@ namespace WinBins.Views
                 Width = 132,
                 VerticalAlignment = VerticalAlignment.Center
             };
-            _shelfBottomIconSizeCombo.Items.Add("16 px (Small)");
-            _shelfBottomIconSizeCombo.Items.Add("20 px (Default)");
-            _shelfBottomIconSizeCombo.Items.Add("24 px (Medium)");
-            _shelfBottomIconSizeCombo.Items.Add("32 px (Large)");
+            _shelfBottomIconSizeCombo.Items.Add(L.T("shelf.bottomIconSize.small"));
+            _shelfBottomIconSizeCombo.Items.Add(L.T("shelf.bottomIconSize.default"));
+            _shelfBottomIconSizeCombo.Items.Add(L.T("shelf.bottomIconSize.medium"));
+            _shelfBottomIconSizeCombo.Items.Add(L.T("shelf.bottomIconSize.large"));
             _shelfBottomIconSizeCombo.SelectedIndex = 1;
             _shelfBottomIconSizeCombo.SelectionChanged += (_, __) => GlobalSetting_Changed(_shelfBottomIconSizeCombo, new RoutedEventArgs());
             configPanel.Children.Add(CreateSettingsCard(
                 "\uE790",
-                "Bottom bar icon size",
-                "Adjust the icon size for items displayed in the Shelf bottom bar",
+                L.T("shelf.bottomIconSize.title"),
+                L.T("shelf.bottomIconSize.desc"),
                 _shelfBottomIconSizeCombo));
 
             _shelfBottomDensityCombo = new ComboBox
@@ -2407,15 +2407,15 @@ namespace WinBins.Views
                 Width = 110,
                 VerticalAlignment = VerticalAlignment.Center
             };
-            _shelfBottomDensityCombo.Items.Add("Compact");
-            _shelfBottomDensityCombo.Items.Add("Normal");
-            _shelfBottomDensityCombo.Items.Add("Spacious");
+            _shelfBottomDensityCombo.Items.Add(L.T("shelf.bottomDensity.compact"));
+            _shelfBottomDensityCombo.Items.Add(L.T("shelf.bottomDensity.normal"));
+            _shelfBottomDensityCombo.Items.Add(L.T("shelf.bottomDensity.spacious"));
             _shelfBottomDensityCombo.SelectedIndex = 1;
             _shelfBottomDensityCombo.SelectionChanged += (_, __) => GlobalSetting_Changed(_shelfBottomDensityCombo, new RoutedEventArgs());
             configPanel.Children.Add(CreateSettingsCard(
                 "\uE8B3",
-                "Bottom bar compactness",
-                "Control tile spacing and padding in the Shelf bottom bar",
+                L.T("shelf.bottomDensity.title"),
+                L.T("shelf.bottomDensity.desc"),
                 _shelfBottomDensityCombo));
 
             _shelfBottomLabelsToggle = FluentTheme.CreateToggleCheckBox(null, true);
@@ -2423,8 +2423,8 @@ namespace WinBins.Views
             _shelfBottomLabelsToggle.Unchecked += GlobalSetting_Changed;
             configPanel.Children.Add(CreateSettingsCard(
                 "\uE8EC",
-                "Show bottom bar item labels",
-                "Display item names beneath icons in the Shelf bottom bar",
+                L.T("shelf.bottomLabels.title"),
+                L.T("shelf.bottomLabels.desc"),
                 _shelfBottomLabelsToggle));
 
             scroll.Content = panel;
@@ -2442,7 +2442,7 @@ namespace WinBins.Views
             {
                 _shelfBinsListPanel.Children.Add(new TextBlock
                 {
-                    Text = "No Bins created yet. Create a Bin in the sidebar first.",
+                    Text = L.T("shelf.bins.empty"),
                     FontSize = 12,
                     Foreground = FluentTheme.TextMuted,
                     Margin = new Thickness(4, 6, 4, 6)
@@ -2475,11 +2475,11 @@ namespace WinBins.Views
                     IsEnabled = bin.IncludeInShelf,
                     Opacity = bin.IncludeInShelf ? 1.0 : 0.45
                 };
-                placementCombo.Items.Add("Submenu");
-                placementCombo.Items.Add("Top-level");
-                placementCombo.Items.Add("Bottom bar");
+                placementCombo.Items.Add(L.T("shelf.bins.placement.submenu"));
+                placementCombo.Items.Add(L.T("shelf.bins.placement.topLevel"));
+                placementCombo.Items.Add(L.T("shelf.bins.placement.bottomBar"));
                 placementCombo.SelectedIndex = (int)bin.ShelfPlacement;
-                placementCombo.ToolTip = "Submenu: opens on hover • Top-level: items in main list • Bottom bar: horizontal icon strip";
+                placementCombo.ToolTip = L.T("shelf.bins.placement.tooltip");
                 placementCombo.SelectionChanged += (_, __) =>
                 {
                     if (_updatingUi || placementCombo.SelectedIndex < 0) return;
@@ -2490,7 +2490,7 @@ namespace WinBins.Views
                 rightControls.Children.Add(placementCombo);
 
                 var includeToggle = FluentTheme.CreateToggleCheckBox(null, bin.IncludeInShelf);
-                includeToggle.ToolTip = "Include this Bin in Shelf";
+                includeToggle.ToolTip = L.T("shelf.bins.includeTooltip");
                 includeToggle.Checked += (_, __) =>
                 {
                     if (_updatingUi) return;
@@ -2545,7 +2545,7 @@ namespace WinBins.Views
                 {
                     Text = !string.IsNullOrWhiteSpace(bin.LiveFolderPath)
                         ? "Smart Live Folder"
-                        : $"{itemCount} {(itemCount == 1 ? "item" : "items")}",
+                        : (itemCount == 1 ? L.T("bin.itemCountSingle", itemCount) : L.T("bin.itemCountPlural", itemCount)),
                     FontSize = 11,
                     Foreground = FluentTheme.TextMuted
                 });
@@ -3020,15 +3020,15 @@ namespace WinBins.Views
             panel.Children.Add(syncCard);
 
             // --- PRIVACY ---
-            panel.Children.Add(CreateSettingsSectionHeader("Privacy"));
+            panel.Children.Add(CreateSettingsSectionHeader(L.T("settings.section.privacy")));
 
             _sendDiagnosticsToggle = FluentTheme.CreateToggleCheckBox(null, true);
             _sendDiagnosticsToggle.Checked += GlobalSetting_Changed;
             _sendDiagnosticsToggle.Unchecked += GlobalSetting_Changed;
             panel.Children.Add(CreateSettingsCard(
                 "\uE9D9",
-                "Send diagnostics & usage",
-                "Share anonymous daily/weekly usage, app version, feature adoption, and error counts to help improve Bins. No personal data, file paths, or app names are ever collected.",
+                L.T("settings.privacy.title"),
+                L.T("settings.privacy.desc"),
                 _sendDiagnosticsToggle));
 
             scroll.Content = panel;
@@ -3370,9 +3370,19 @@ namespace WinBins.Views
             {
                 new ReleaseNotesEntry
                 {
+                    Version = "v1.7.8",
+                    Headline = "Complete 9-Language Localization for Shelf & Context Menus",
+                    IsLatest = true,
+                    Highlights = new[]
+                    {
+                        "Extended full localization across all 9 languages (EN, DE, ES, FR, HI, JA, KO, PL, ZH) to cover Shelf settings, Bin tile context menus, and flyout actions."
+                    }
+                },
+                new ReleaseNotesEntry
+                {
                     Version = "v1.7.7",
                     Headline = "Shelf Context Menu & Cascade Stability",
-                    IsLatest = true,
+                    IsLatest = false,
                     Highlights = new[]
                     {
                         "Prevented Shelf hover submenus from switching selection while a context menu is open across cascaded menus, and fixed 'Show more options' dismissal timing."
@@ -4286,20 +4296,23 @@ namespace WinBins.Views
                 .Count(it => it != null && it.IncludeInOpenAll && !BinItem.IsSystemCommand(it.TargetPath));
             if (wsCount > 0)
             {
-                menu.Items.Add(FluentTheme.CreateMenuItem($"Open workspace ({wsCount} items)", () =>
+                string wsCountLabel = wsCount == 1
+                    ? L.T("bin.itemCountSingle", wsCount)
+                    : L.T("bin.itemCountPlural", wsCount);
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.openWorkspace", wsCountLabel), () =>
                 {
                     _ = LauncherService.LaunchBinWorkspaceAsync(bin, _runningAppsManager);
                 }, iconGlyph: "\uE8A7"));
                 menu.Items.Add(FluentTheme.CreateMenuSeparator());
             }
 
-            menu.Items.Add(FluentTheme.CreateMenuItem("Preview flyout", () =>
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.previewFlyout"), () =>
             {
                 _selectedBin = bin;
                 OpenPopupPreview();
             }, iconGlyph: "\uE8A7"));
 
-            menu.Items.Add(FluentTheme.CreateMenuItem("Flyout options...", () =>
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.flyoutOptionsMenu"), () =>
             {
                 _selectedBin = bin;
                 _activePane = WorkspacePane.Bin;
@@ -4307,12 +4320,12 @@ namespace WinBins.Views
                 RefreshFullUi();
             }, iconGlyph: "\uE9E9"));
 
-            menu.Items.Add(FluentTheme.CreateMenuItem("Add item...", () =>
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.addItem"), () =>
             {
                 OpenBinAndPromptAddItem(bin);
             }, iconGlyph: "\uE710"));
 
-            menu.Items.Add(FluentTheme.CreateMenuItem("Rename Bin", () =>
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.renameBin"), () =>
             {
                 _selectedBin = bin;
                 _activePane = WorkspacePane.Bin;
@@ -4322,7 +4335,7 @@ namespace WinBins.Views
                 _binNameBox?.SelectAll();
             }, iconGlyph: "\uE70F"));
 
-            menu.Items.Add(FluentTheme.CreateMenuItem("Change taskbar icon...", () =>
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.changeTaskbarIcon"), () =>
             {
                 _selectedBin = bin;
                 ChooseCustomIcon_Click(null, null);
@@ -4333,23 +4346,23 @@ namespace WinBins.Views
             bool isPinned = ShortcutService.IsBinPinnedOnTaskbar(bin);
             if (isPinned)
             {
-                menu.Items.Add(FluentTheme.CreateMenuItem("Unpin from taskbar...", () =>
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.unpinFromTaskbar"), () =>
                 {
                     ContentDialogWindow.ShowMessage(
                         this,
-                        "Pinned on Taskbar",
+                        L.T("bin.pinnedOnTaskbar"),
                         $"To remove \"{bin.Name}\" from the taskbar, right-click its icon on your Windows 11 Taskbar and select \"Unpin from taskbar\".",
                         "Got it");
                 }, iconGlyph: "\uE77A"));
             }
             else if (bin.IsEnabledOnTaskbar)
             {
-                menu.Items.Add(FluentTheme.CreateMenuItem("How to pin & lock position...", () =>
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.howToPin"), () =>
                 {
                     ShowTaskbarPinGuide(bin, forceShow: true);
                 }, iconGlyph: "\uE718"));
 
-                menu.Items.Add(FluentTheme.CreateMenuItem("Remove from taskbar", () =>
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.removeFromTaskbar"), () =>
                 {
                     _selectedBin = bin;
                     bin.IsEnabledOnTaskbar = false;
@@ -4358,7 +4371,7 @@ namespace WinBins.Views
             }
             else
             {
-                menu.Items.Add(FluentTheme.CreateMenuItem("Add to taskbar", () =>
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("bin.addToTaskbar"), () =>
                 {
                     _selectedBin = bin;
                     bin.IsEnabledOnTaskbar = true;
@@ -4386,7 +4399,7 @@ namespace WinBins.Views
                 RefreshFullUi();
             }, iconGlyph: "\uECAA"));
 
-            menu.Items.Add(FluentTheme.CreateMenuItem("Export shortcut (.lnk)", () =>
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.exportShortcut"), () =>
             {
                 _selectedBin = bin;
                 ExportShortcut_Click(null, null);
@@ -4394,7 +4407,7 @@ namespace WinBins.Views
 
             menu.Items.Add(FluentTheme.CreateMenuSeparator());
 
-            menu.Items.Add(FluentTheme.CreateMenuItem("Delete Bin", () =>
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.deleteBin"), () =>
             {
                 _selectedBin = bin;
                 DeleteSelectedBin_Click(null, null);
@@ -4453,7 +4466,9 @@ namespace WinBins.Views
             }
 
             int count = _selectedBin.Items?.Count ?? 0;
-            string itemWord = count == 1 ? "1 item" : $"{count} items";
+            string itemWord = count == 1
+                ? L.T("bin.itemCountSingle", count)
+                : L.T("bin.itemCountPlural", count);
             if (!string.IsNullOrWhiteSpace(_selectedBin.LiveFolderPath))
             {
                 string liveLeaf = GetFolderLeafLabel(_selectedBin.LiveFolderPath);
@@ -4464,12 +4479,12 @@ namespace WinBins.Views
             bool isPinned = ShortcutService.IsBinPinnedOnTaskbar(_selectedBin);
             if (isPinned)
             {
-                _binMetaSubtitle.Text = $"{itemWord}  •  Pinned on taskbar";
+                _binMetaSubtitle.Text = $"{itemWord}  •  {L.T("bin.pinnedOnTaskbar")}";
                 _binMetaSubtitle.ToolTip = "Taskbar position is saved across restarts and hover window preview is disabled";
             }
             else if (_selectedBin.IsEnabledOnTaskbar)
             {
-                _binMetaSubtitle.Text = $"{itemWord}  •  On taskbar (unpinned)";
+                _binMetaSubtitle.Text = $"{itemWord}  •  {L.T("bin.onTaskbarUnpinned")}";
                 _binMetaSubtitle.ToolTip = "Right-click this Bin on your taskbar and select 'Pin to taskbar' so Windows saves its location and hides hover previews.";
             }
             else
@@ -5251,10 +5266,10 @@ namespace WinBins.Views
             if (isSystem)
             {
                 string sysKey = BinItem.GetSystemActionKey(item.TargetPath);
-                menu.Items.Add(FluentTheme.CreateMenuItem("Execute", () => LauncherService.LaunchItem(item), iconGlyph: "\uE768"));
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.execute"), () => LauncherService.LaunchItem(item), iconGlyph: "\uE768"));
                 if (string.Equals(sysKey, "recyclebin", StringComparison.OrdinalIgnoreCase))
                 {
-                    menu.Items.Add(FluentTheme.CreateMenuItem("Empty Recycle Bin", () =>
+                    menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.emptyRecycleBin"), () =>
                     {
                         Win32Interop.EmptyRecycleBin(new WindowInteropHelper(this).Handle, noConfirm: false);
                         SaveAndSyncSelectedBin(bumpIcon: true);
@@ -5263,9 +5278,9 @@ namespace WinBins.Views
             }
             else if (isUrl)
             {
-                menu.Items.Add(FluentTheme.CreateMenuItem("Open in browser", () => LauncherService.LaunchItem(item), iconGlyph: "\uE774"));
-                menu.Items.Add(FluentTheme.CreateMenuItem("Edit URL...", () => EditUrlItem(item), iconGlyph: "\uE71B"));
-                menu.Items.Add(FluentTheme.CreateMenuItem("Copy URL", () =>
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.openInBrowser"), () => LauncherService.LaunchItem(item), iconGlyph: "\uE774"));
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.editUrl"), () => EditUrlItem(item), iconGlyph: "\uE71B"));
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.copyUrl"), () =>
                 {
                     try { Clipboard.SetText(item.TargetPath ?? string.Empty); } catch { }
                 }, iconGlyph: "\uE8C8"));
@@ -5276,7 +5291,7 @@ namespace WinBins.Views
                 {
                     var peekSub = new MenuItem
                     {
-                        Header = "Peek folder",
+                        Header = L.T("menu.peekFolder"),
                         Style = FluentTheme.CreateWin11MenuItemStyle(),
                         Icon = new TextBlock
                         {
@@ -5288,7 +5303,7 @@ namespace WinBins.Views
                             VerticalAlignment = VerticalAlignment.Center
                         }
                     };
-                    peekSub.Items.Add(new MenuItem { Header = "Loading..." });
+                    peekSub.Items.Add(new MenuItem { Header = L.T("menu.loading") });
                     bool populated = false;
                     peekSub.SubmenuOpened += (_, __) =>
                     {
@@ -5301,27 +5316,27 @@ namespace WinBins.Views
                     menu.Items.Add(peekSub);
                 }
 
-                menu.Items.Add(FluentTheme.CreateMenuItem("Open", () => LauncherService.LaunchItem(item), iconGlyph: "\uE8A7"));
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.open"), () => LauncherService.LaunchItem(item), iconGlyph: "\uE8A7"));
                 if (!isFolder && !isPackaged)
                 {
-                    menu.Items.Add(FluentTheme.CreateMenuItem("Run as administrator", () => LauncherService.LaunchItem(item, runAsAdmin: true), iconGlyph: "\uE7EF"));
+                    menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.runAsAdmin"), () => LauncherService.LaunchItem(item, runAsAdmin: true), iconGlyph: "\uE7EF"));
                 }
                 if (!isPackaged)
                 {
-                    menu.Items.Add(FluentTheme.CreateMenuItem("Open file location", () => LauncherService.OpenItemLocation(item), iconGlyph: "\uE8B7"));
+                    menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.openFileLocation"), () => LauncherService.OpenItemLocation(item), iconGlyph: "\uE8B7"));
                 }
             }
 
             menu.Items.Add(FluentTheme.CreateMenuSeparator());
-            menu.Items.Add(FluentTheme.CreateMenuItem("Rename", () => BeginInlineItemRename(item), iconGlyph: "\uE70F"));
-            menu.Items.Add(FluentTheme.CreateMenuItem("Change icon...", () => ChooseItemIcon(item), iconGlyph: "\uEB9F"));
-            menu.Items.Add(FluentTheme.CreateMenuItem("Properties...", () => OpenItemProperties(item), iconGlyph: "\uE713"));
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.renameTooltip"), () => BeginInlineItemRename(item), iconGlyph: "\uE70F"));
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.changeIconTooltip"), () => ChooseItemIcon(item), iconGlyph: "\uEB9F"));
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.propertiesTooltip"), () => OpenItemProperties(item), iconGlyph: "\uE713"));
 
             if (_selectedBin != null)
             {
                 var catMenu = new MenuItem
                 {
-                    Header = "Category / Tab",
+                    Header = L.T("menu.categoryTab"),
                     Style = FluentTheme.CreateWin11MenuItemStyle(),
                     Icon = FluentTheme.CreateFluentIcon("\uE8EC", 13.5, FluentTheme.TextSecondary)
                 };
@@ -5355,7 +5370,7 @@ namespace WinBins.Views
                 }
 
                 catMenu.Items.Add(FluentTheme.CreateMenuSeparator());
-                catMenu.Items.Add(FluentTheme.CreateMenuItem("New / edit category...", () => OpenItemProperties(item), iconGlyph: "\uE710"));
+                catMenu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.newEditCategory"), () => OpenItemProperties(item), iconGlyph: "\uE710"));
                 menu.Items.Add(catMenu);
             }
 
@@ -5364,7 +5379,7 @@ namespace WinBins.Views
             {
                 var moveToBinMenu = new MenuItem
                 {
-                    Header = "Move to Bin",
+                    Header = L.T("menu.moveToBin"),
                     Style = FluentTheme.CreateWin11MenuItemStyle(),
                     Icon = new TextBlock
                     {
@@ -5389,7 +5404,7 @@ namespace WinBins.Views
 
             if (!string.IsNullOrWhiteSpace(item.CustomIconPath))
             {
-                menu.Items.Add(FluentTheme.CreateMenuItem("Reset default icon", () =>
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.resetDefaultIcon"), () =>
                 {
                     item.CustomIconPath = string.Empty;
                     item.CustomIconIndex = 0;
@@ -5398,7 +5413,7 @@ namespace WinBins.Views
             }
             else if (isUrl)
             {
-                menu.Items.Add(FluentTheme.CreateMenuItem("Fetch website icon", () =>
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.fetchWebsiteIcon"), () =>
                 {
                     FetchFaviconAndRefresh(_selectedBin, item);
                 }, iconGlyph: "\uE774"));
@@ -5408,14 +5423,14 @@ namespace WinBins.Views
             if (!string.IsNullOrWhiteSpace(defaultName) &&
                 !string.Equals(item.Name, defaultName, StringComparison.Ordinal))
             {
-                menu.Items.Add(FluentTheme.CreateMenuItem("Reset default name", () =>
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.resetDefaultName"), () =>
                 {
                     item.Name = defaultName;
                     SaveAndSyncSelectedBin(bumpIcon: false);
                 }, iconGlyph: "\uE777"));
             }
 
-            menu.Items.Add(FluentTheme.CreateMenuItem("Remove", () =>
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.remove"), () =>
             {
                 _selectedBin?.Items.RemoveAt(index);
                 SaveAndSyncSelectedBin(bumpIcon: true);
@@ -5501,7 +5516,10 @@ namespace WinBins.Views
             if (wsCount > 0)
             {
                 BinGroup targetBin = _selectedBin;
-                menu.Items.Add(FluentTheme.CreateMenuItem($"Open workspace ({wsCount} items)", () =>
+                string wsCountLabel = wsCount == 1
+                    ? L.T("bin.itemCountSingle", wsCount)
+                    : L.T("bin.itemCountPlural", wsCount);
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.openWorkspace", wsCountLabel), () =>
                 {
                     _ = LauncherService.LaunchBinWorkspaceAsync(targetBin, _runningAppsManager);
                 }, iconGlyph: "\uE8A7"));
@@ -5511,23 +5529,23 @@ namespace WinBins.Views
             bool selectedPinned = ShortcutService.IsBinPinnedOnTaskbar(_selectedBin);
             if (selectedPinned)
             {
-                menu.Items.Add(FluentTheme.CreateMenuItem("Unpin from Taskbar...", () =>
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.unpinFromTaskbar"), () =>
                 {
                     ContentDialogWindow.ShowMessage(
                         this,
-                        "Pinned on Taskbar",
+                        L.T("bin.pinnedOnTaskbar"),
                         $"To remove \"{_selectedBin.Name}\" from the taskbar, right-click its icon on your Windows 11 Taskbar and select \"Unpin from taskbar\".",
                         "Got it");
                 }, iconGlyph: "\uE77A"));
             }
             else if (_selectedBin.IsEnabledOnTaskbar)
             {
-                menu.Items.Add(FluentTheme.CreateMenuItem("How to Pin & Lock Position...", () =>
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.howToPin"), () =>
                 {
                     ShowTaskbarPinGuide(_selectedBin, forceShow: true);
                 }, iconGlyph: "\uE718"));
 
-                menu.Items.Add(FluentTheme.CreateMenuItem("Remove from Taskbar", () =>
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.removeFromTaskbar"), () =>
                 {
                     _selectedBin.IsEnabledOnTaskbar = false;
                     SaveAndSyncSelectedBin(bumpIcon: false);
@@ -5535,7 +5553,7 @@ namespace WinBins.Views
             }
             else
             {
-                menu.Items.Add(FluentTheme.CreateMenuItem("Add to Taskbar", () =>
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("bin.addToTaskbar"), () =>
                 {
                     _selectedBin.IsEnabledOnTaskbar = true;
                     SaveAndSyncSelectedBin(bumpIcon: false);
@@ -5543,10 +5561,10 @@ namespace WinBins.Views
                 }, iconGlyph: "\uE718"));
             }
 
-            menu.Items.Add(FluentTheme.CreateMenuItem("Set Flyout Icon...", () => ChooseFlyoutIcon_Click(null, null), iconGlyph: "\uEB9F"));
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.setFlyoutIcon"), () => ChooseFlyoutIcon_Click(null, null), iconGlyph: "\uEB9F"));
             if (!string.IsNullOrWhiteSpace(_selectedBin.FlyoutIconPath))
             {
-                menu.Items.Add(FluentTheme.CreateMenuItem("Remove Flyout Icon", () =>
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.removeFlyoutIcon"), () =>
                 {
                     _selectedBin.FlyoutIconPath = string.Empty;
                     _selectedBin.FlyoutIconIndex = 0;
@@ -5554,9 +5572,9 @@ namespace WinBins.Views
                 }, iconGlyph: "\uE711"));
             }
 
-            menu.Items.Add(FluentTheme.CreateMenuItem("Export Shortcut (.lnk)", () => ExportShortcut_Click(null, null), iconGlyph: "\uE8A7"));
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.exportShortcut"), () => ExportShortcut_Click(null, null), iconGlyph: "\uE8A7"));
             menu.Items.Add(FluentTheme.CreateMenuSeparator());
-            menu.Items.Add(FluentTheme.CreateMenuItem("Delete Bin", () => DeleteSelectedBin_Click(null, null), isDanger: true, iconGlyph: "\uE74D"));
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.deleteBin"), () => DeleteSelectedBin_Click(null, null), isDanger: true, iconGlyph: "\uE74D"));
 
             menu.IsOpen = true;
         }
@@ -5592,7 +5610,7 @@ namespace WinBins.Views
         {
             var subMenu = new MenuItem
             {
-                Header = "Nested Sub-Bin",
+                Header = L.T("bin.addMenu.subBin"),
                 Style = FluentTheme.CreateWin11MenuItemStyle(),
                 Icon = FluentTheme.CreateFluentIcon("\uE8B7", 13.5, FluentTheme.TextSecondary)
             };
@@ -5603,7 +5621,7 @@ namespace WinBins.Views
 
             if (otherBins.Count == 0)
             {
-                var emptyItem = FluentTheme.CreateMenuItem("Create another Bin first", () => { });
+                var emptyItem = FluentTheme.CreateMenuItem(L.T("menu.createAnotherBinFirst"), () => { });
                 emptyItem.IsEnabled = false;
                 subMenu.Items.Add(emptyItem);
                 return subMenu;
@@ -5656,7 +5674,7 @@ namespace WinBins.Views
         {
             var sysMenu = new MenuItem
             {
-                Header = "System & Utility tile",
+                Header = L.T("sys.title"),
                 Style = FluentTheme.CreateWin11MenuItemStyle(),
                 Icon = FluentTheme.CreateFluentIcon("\uE770", 13.5, FluentTheme.TextSecondary)
             };
@@ -5672,25 +5690,25 @@ namespace WinBins.Views
                 }, iconGlyph: glyph));
             }
 
-            AddSys("Recycle Bin (Live)", "recyclebin", "\uE74D");
-            AddSys("Screen Snip", "snip", "\uE7A6");
-            AddSys("Task Manager", "taskmgr", "\uE9D9");
-            AddSys("Windows Settings", "settings", "\uE713");
+            AddSys(L.T("sys.recyclebin"), "recyclebin", "\uE74D");
+            AddSys(L.T("sys.snip"), "snip", "\uE7A6");
+            AddSys(L.T("sys.taskmgr"), "taskmgr", "\uE9D9");
+            AddSys(L.T("sys.settings"), "settings", "\uE713");
             sysMenu.Items.Add(FluentTheme.CreateMenuSeparator());
-            AddSys("Toggle Mute", "mute", "\uE74F");
-            AddSys("Play / Pause Media", "playpause", "\uE768");
-            AddSys("Next Track", "nexttrack", "\uE893");
-            AddSys("Previous Track", "prevtrack", "\uE892");
-            AddSys("Audio Output Switcher", "soundsettings", "\uE767");
-            AddSys("Toggle Dark / Light Mode", "toggletheme", "\uE793");
-            AddSys("Clear Clipboard", "clearclipboard", "\uE77F");
+            AddSys(L.T("sys.mute"), "mute", "\uE74F");
+            AddSys(L.T("sys.playpause"), "playpause", "\uE768");
+            AddSys(L.T("sys.nexttrack"), "nexttrack", "\uE893");
+            AddSys(L.T("sys.prevtrack"), "prevtrack", "\uE892");
+            AddSys(L.T("sys.soundsettings"), "soundsettings", "\uE767");
+            AddSys(L.T("sys.toggletheme"), "toggletheme", "\uE793");
+            AddSys(L.T("sys.clearclipboard"), "clearclipboard", "\uE77F");
             sysMenu.Items.Add(FluentTheme.CreateMenuSeparator());
-            AddSys("Lock PC", "lock", "\uE72E");
-            AddSys("Sleep", "sleep", "\uE708");
-            AddSys("Restart PC", "restart", "\uE777");
-            AddSys("Shut Down", "shutdown", "\uE7E8");
+            AddSys(L.T("sys.lock"), "lock", "\uE72E");
+            AddSys(L.T("sys.sleep"), "sleep", "\uE708");
+            AddSys(L.T("sys.restart"), "restart", "\uE777");
+            AddSys(L.T("sys.shutdown"), "shutdown", "\uE7E8");
             sysMenu.Items.Add(FluentTheme.CreateMenuSeparator());
-            sysMenu.Items.Add(FluentTheme.CreateMenuItem("PowerShell Command...", () =>
+            sysMenu.Items.Add(FluentTheme.CreateMenuItem(L.T("sys.powershell"), () =>
             {
                 if (_selectedBin == null)
                     return;
@@ -5927,21 +5945,21 @@ namespace WinBins.Views
             menu.PlacementTarget = anchor;
             menu.Placement = PlacementMode.Bottom;
 
-            menu.Items.Add(FluentTheme.CreateMenuItem("Empty Bin", () => CreateNewBin_Click(null, null), iconGlyph: "\uE710"));
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("bin.emptyTitle"), () => CreateNewBin_Click(null, null), iconGlyph: "\uE710"));
             menu.Items.Add(FluentTheme.CreateMenuSeparator());
-            menu.Items.Add(FluentTheme.CreateMenuItem("Downloads Smart Bin (Live)", () =>
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.smartDownloads"), () =>
             {
                 CreateSmartFolderBin("Downloads", GetDownloadsFolderPath(), "#06B6D4", LiveFolderSortOrder.NewestFirst);
             }, iconGlyph: "\uE896"));
-            menu.Items.Add(FluentTheme.CreateMenuItem("Desktop Smart Bin (Live)", () =>
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.smartDesktop"), () =>
             {
                 CreateSmartFolderBin("Desktop", Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "#3B82F6", LiveFolderSortOrder.NewestFirst);
             }, iconGlyph: "\uE8FC"));
-            menu.Items.Add(FluentTheme.CreateMenuItem("Documents Smart Bin (Live)", () =>
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.smartDocuments"), () =>
             {
                 CreateSmartFolderBin("Documents", Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "#8B5CF6", LiveFolderSortOrder.NewestFirst);
             }, iconGlyph: "\uE8A5"));
-            menu.Items.Add(FluentTheme.CreateMenuItem("Custom Live Folder Bin...", () =>
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.customLiveFolderBin"), () =>
             {
                 using (var dlg = new System.Windows.Forms.FolderBrowserDialog())
                 {
@@ -6039,11 +6057,11 @@ namespace WinBins.Views
                 SaveAndSyncSelectedBin(bumpIcon: true);
             }
 
-            menu.Items.Add(FluentTheme.CreateMenuItem("Downloads", () => ApplyLivePath(GetDownloadsFolderPath()), iconGlyph: "\uE896"));
-            menu.Items.Add(FluentTheme.CreateMenuItem("Desktop", () => ApplyLivePath(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)), iconGlyph: "\uE8FC"));
-            menu.Items.Add(FluentTheme.CreateMenuItem("Documents", () => ApplyLivePath(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)), iconGlyph: "\uE8A5"));
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.downloads"), () => ApplyLivePath(GetDownloadsFolderPath()), iconGlyph: "\uE896"));
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.desktop"), () => ApplyLivePath(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)), iconGlyph: "\uE8FC"));
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.documents"), () => ApplyLivePath(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)), iconGlyph: "\uE8A5"));
             menu.Items.Add(FluentTheme.CreateMenuSeparator());
-            menu.Items.Add(FluentTheme.CreateMenuItem("Choose folder...", () =>
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.chooseFolder"), () =>
             {
                 using (var dlg = new System.Windows.Forms.FolderBrowserDialog())
                 {

@@ -2169,7 +2169,7 @@ namespace WinBins.Views
             if (string.IsNullOrWhiteSpace(folderName))
                 folderName = folderPath;
 
-            parentMenu.Items.Add(FluentTheme.CreateMenuItem($"Open \"{folderName}\" in Explorer", () =>
+            parentMenu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.openFolderExplorer", folderName), () =>
             {
                 onBeforeLaunch?.Invoke();
                 try
@@ -2210,7 +2210,7 @@ namespace WinBins.Views
 
             if (subDirs.Count == 0 && files.Count == 0)
             {
-                var emptyItem = FluentTheme.CreateMenuItem("(Empty folder)", null);
+                var emptyItem = FluentTheme.CreateMenuItem(L.T("shelf.popup.emptyFolder"), null);
                 emptyItem.IsEnabled = false;
                 parentMenu.Items.Add(emptyItem);
                 return;
@@ -2228,7 +2228,7 @@ namespace WinBins.Views
                         Icon = CreateMenuImageIcon(iconService?.GetPathImageSource(subPath))
                     };
                     // Lazy placeholder so cascading submenu chevron appears immediately
-                    subMenuItem.Items.Add(new MenuItem { Header = "Loading..." });
+                    subMenuItem.Items.Add(new MenuItem { Header = L.T("menu.loading") });
                     bool populated = false;
                     subMenuItem.SubmenuOpened += (_, __) =>
                     {
@@ -2316,7 +2316,7 @@ namespace WinBins.Views
         {
             var sysMenu = new MenuItem
             {
-                Header = "System action",
+                Header = L.T("menu.systemAction"),
                 Style = FluentTheme.CreateWin11MenuItemStyle(),
                 Icon = FluentTheme.CreateFluentIcon("\uE770", 13.5)
             };
@@ -2329,17 +2329,17 @@ namespace WinBins.Views
                 }, iconGlyph: glyph));
             }
 
-            AddSys("Recycle Bin (Live)", "recyclebin", "\uE74D");
-            AddSys("Screen Snip", "snip", "\uE7A6");
-            AddSys("Task Manager", "taskmgr", "\uE9D9");
-            AddSys("Windows Settings", "settings", "\uE713");
+            AddSys(L.T("sys.recyclebin"), "recyclebin", "\uE74D");
+            AddSys(L.T("sys.snip"), "snip", "\uE7A6");
+            AddSys(L.T("sys.taskmgr"), "taskmgr", "\uE9D9");
+            AddSys(L.T("sys.settings"), "settings", "\uE713");
             sysMenu.Items.Add(FluentTheme.CreateMenuSeparator());
-            AddSys("Lock PC", "lock", "\uE72E");
-            AddSys("Sleep", "sleep", "\uE708");
-            AddSys("Restart PC", "restart", "\uE777");
-            AddSys("Shut Down", "shutdown", "\uE7E8");
+            AddSys(L.T("sys.lock"), "lock", "\uE72E");
+            AddSys(L.T("sys.sleep"), "sleep", "\uE708");
+            AddSys(L.T("sys.restart"), "restart", "\uE777");
+            AddSys(L.T("sys.shutdown"), "shutdown", "\uE7E8");
             sysMenu.Items.Add(FluentTheme.CreateMenuSeparator());
-            sysMenu.Items.Add(FluentTheme.CreateMenuItem("PowerShell Command...", () =>
+            sysMenu.Items.Add(FluentTheme.CreateMenuItem(L.T("sys.powershell"), () =>
             {
                 AddCustomPowerShellItem();
             }, iconGlyph: "\uE756"));
@@ -2386,7 +2386,10 @@ namespace WinBins.Views
             int wsCount = CountLaunchAllItems(_currentBin);
             if (wsCount > 0)
             {
-                menu.Items.Add(FluentTheme.CreateMenuItem($"Launch all ({wsCount} {(wsCount == 1 ? "item" : "items")})", () =>
+                string wsCountLabel = wsCount == 1
+                    ? L.T("bin.itemCountSingle", wsCount)
+                    : L.T("bin.itemCountPlural", wsCount);
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.launchAll", wsCountLabel), () =>
                 {
                     BinGroup target = _currentBin;
                     bool keepOpen = IsKeepOpenMode;
@@ -2408,7 +2411,7 @@ namespace WinBins.Views
             }
 
             menu.Items.Add(FluentTheme.CreateMenuItem(
-                _isPinnedOpen ? "Unpin Bin" : "Pin Bin open on top",
+                _isPinnedOpen ? L.T("menu.unpinBin") : L.T("menu.pinOpenOnTop"),
                 () =>
                 {
                     _isPinnedOpen = !_isPinnedOpen;
@@ -2423,10 +2426,10 @@ namespace WinBins.Views
                 iconGlyph: _isPinnedOpen ? "\uE77A" : "\uE718"));
             menu.Items.Add(FluentTheme.CreateMenuSeparator());
 
-            menu.Items.Add(FluentTheme.CreateMenuItem("Add Installed / Store App...", AddFromStartMenu, iconGlyph: "\uE737"));
-            menu.Items.Add(FluentTheme.CreateMenuItem("Add App or Shortcut...", AddFilesViaDialog, iconGlyph: "\uE7C3"));
-            menu.Items.Add(FluentTheme.CreateMenuItem("Add Folder...", AddFolderViaDialog, iconGlyph: "\uE8B7"));
-            menu.Items.Add(FluentTheme.CreateMenuItem("Add Website / URL...", AddUrlViaDialog, iconGlyph: "\uE774"));
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.addInstalled"), AddFromStartMenu, iconGlyph: "\uE737"));
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.addAppOrShortcut"), AddFilesViaDialog, iconGlyph: "\uE7C3"));
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.addFolder"), AddFolderViaDialog, iconGlyph: "\uE8B7"));
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.addUrl"), AddUrlViaDialog, iconGlyph: "\uE774"));
             menu.Items.Add(BuildSystemActionsSubmenu(sysItem =>
             {
                 if (_currentBin != null && sysItem != null)
@@ -2440,7 +2443,7 @@ namespace WinBins.Views
             }));
             menu.Items.Add(FluentTheme.CreateMenuSeparator());
 
-            menu.Items.Add(FluentTheme.CreateMenuItem("Set flyout icon...", () =>
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.setFlyoutIcon"), () =>
             {
                 _suppressDeactivateClose = true;
                 try
@@ -2472,7 +2475,7 @@ namespace WinBins.Views
 
             if (!string.IsNullOrWhiteSpace(_currentBin.FlyoutIconPath))
             {
-                menu.Items.Add(FluentTheme.CreateMenuItem("Remove flyout icon", () =>
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.removeFlyoutIcon"), () =>
                 {
                     _currentBin.FlyoutIconPath = string.Empty;
                     _currentBin.FlyoutIconIndex = 0;
@@ -2483,7 +2486,7 @@ namespace WinBins.Views
             }
 
             menu.Items.Add(FluentTheme.CreateMenuSeparator());
-            menu.Items.Add(FluentTheme.CreateMenuItem("Customize Bin...", () =>
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.customizeBin"), () =>
             {
                 BinGroup target = _currentBin;
                 HidePopup();
@@ -2510,11 +2513,11 @@ namespace WinBins.Views
                 {
                     var peekSubMenu = new MenuItem
                     {
-                        Header = "Peek folder",
+                        Header = L.T("menu.peekFolder"),
                         Style = FluentTheme.CreateWin11MenuItemStyle(),
                         Icon = FluentTheme.CreateFluentIcon("\uE8B7", 13.5, FluentTheme.TextSecondary)
                     };
-                    peekSubMenu.Items.Add(new MenuItem { Header = "Loading..." });
+                    peekSubMenu.Items.Add(new MenuItem { Header = L.T("menu.loading") });
                     bool populated = false;
                     peekSubMenu.SubmenuOpened += (_, __) =>
                     {
@@ -2527,20 +2530,20 @@ namespace WinBins.Views
                     menu.Items.Add(peekSubMenu);
                 }
 
-                menu.Items.Add(FluentTheme.CreateMenuItem("Open", () =>
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.open"), () =>
                 {
                     HidePopup();
                     LauncherService.LaunchItem(item);
                 }, iconGlyph: "\uE8A7"));
 
-                menu.Items.Add(FluentTheme.CreateMenuItem("Open file location", () =>
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.openFileLocation"), () =>
                 {
                     HidePopup();
                     LauncherService.OpenItemLocation(item);
                 }, iconGlyph: "\uE8B7"));
 
                 menu.Items.Add(FluentTheme.CreateMenuSeparator());
-                menu.Items.Add(FluentTheme.CreateMenuItem("Pin permanently to Bin", () =>
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.pinToBin"), () =>
                 {
                     if (_currentBin != null && !string.IsNullOrWhiteSpace(item.TargetPath))
                     {
@@ -2558,13 +2561,13 @@ namespace WinBins.Views
 
             if (isUrl)
             {
-                menu.Items.Add(FluentTheme.CreateMenuItem("Open in browser", () =>
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.openInBrowser"), () =>
                 {
                     HidePopup();
                     LauncherService.LaunchItem(item);
                 }, iconGlyph: "\uE774"));
 
-                menu.Items.Add(FluentTheme.CreateMenuItem("Edit URL...", () =>
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.editUrl"), () =>
                 {
                     _suppressDeactivateClose = true;
                     try
@@ -2605,7 +2608,7 @@ namespace WinBins.Views
                     }
                 }, iconGlyph: "\uE71B"));
 
-                menu.Items.Add(FluentTheme.CreateMenuItem("Copy URL", () =>
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.copyUrl"), () =>
                 {
                     try { Clipboard.SetText(item.TargetPath ?? string.Empty); } catch { }
                 }, iconGlyph: "\uE8C8"));
@@ -2616,7 +2619,7 @@ namespace WinBins.Views
                 {
                     var peekSubMenu = new MenuItem
                     {
-                        Header = "Peek folder",
+                        Header = L.T("menu.peekFolder"),
                         Style = FluentTheme.CreateWin11MenuItemStyle(),
                         Icon = new TextBlock
                         {
@@ -2628,7 +2631,7 @@ namespace WinBins.Views
                             VerticalAlignment = VerticalAlignment.Center
                         }
                     };
-                    peekSubMenu.Items.Add(new MenuItem { Header = "Loading..." });
+                    peekSubMenu.Items.Add(new MenuItem { Header = L.T("menu.loading") });
                     bool populated = false;
                     peekSubMenu.SubmenuOpened += (_, __) =>
                     {
@@ -2647,7 +2650,7 @@ namespace WinBins.Views
                     if (liveWindows.Count == 1)
                     {
                         IntPtr targetHwnd = liveWindows[0].Hwnd;
-                        menu.Items.Add(FluentTheme.CreateMenuItem("Switch to window", () =>
+                        menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.switchToWindow"), () =>
                         {
                             HidePopup();
                             Win32Interop.ActivateAndRestoreWindow(targetHwnd);
@@ -2660,7 +2663,7 @@ namespace WinBins.Views
                             IntPtr targetHwnd = win.Hwnd;
                             string rawTitle = string.IsNullOrWhiteSpace(win.Title) ? item.Name : win.Title.Trim();
                             string shortTitle = rawTitle.Length > 22 ? rawTitle.Substring(0, 19) + "..." : rawTitle;
-                            menu.Items.Add(FluentTheme.CreateMenuItem($"Switch to: {shortTitle}", () =>
+                            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.switchToNamed", shortTitle), () =>
                             {
                                 HidePopup();
                                 Win32Interop.ActivateAndRestoreWindow(targetHwnd);
@@ -2668,7 +2671,7 @@ namespace WinBins.Views
                         }
                     }
 
-                    menu.Items.Add(FluentTheme.CreateMenuItem("Open new window", () =>
+                    menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.openNewWindow"), () =>
                     {
                         HidePopup();
                         LauncherService.LaunchItem(item);
@@ -2676,7 +2679,7 @@ namespace WinBins.Views
                 }
                 else
                 {
-                    menu.Items.Add(FluentTheme.CreateMenuItem("Open", () =>
+                    menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.open"), () =>
                     {
                         HidePopup();
                         LauncherService.LaunchItem(item);
@@ -2685,7 +2688,7 @@ namespace WinBins.Views
 
                 if (item.Kind != BinItemKind.Folder && !isPackaged && !isSystemCmd)
                 {
-                    menu.Items.Add(FluentTheme.CreateMenuItem("Run as administrator", () =>
+                    menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.runAsAdmin"), () =>
                     {
                         HidePopup();
                         LauncherService.LaunchItem(item, runAsAdmin: true);
@@ -2694,7 +2697,9 @@ namespace WinBins.Views
 
                 if (liveWindows.Count > 0)
                 {
-                    string closeLabel = liveWindows.Count == 1 ? "Close window" : $"Close all {liveWindows.Count} windows";
+                    string closeLabel = liveWindows.Count == 1
+                        ? L.T("menu.closeWindow")
+                        : L.T("menu.closeAllWindows", liveWindows.Count);
                     menu.Items.Add(FluentTheme.CreateMenuItem(closeLabel, () =>
                     {
                         foreach (RunningWindowEntry win in liveWindows)
@@ -2711,7 +2716,7 @@ namespace WinBins.Views
                 if (isRecycleBin)
                 {
                     Win32Interop.TryGetRecycleBinStatus(out long rbCount, out _);
-                    var emptyRbItem = FluentTheme.CreateMenuItem("Empty Recycle Bin", () =>
+                    var emptyRbItem = FluentTheme.CreateMenuItem(L.T("menu.emptyRecycleBin"), () =>
                     {
                         _suppressDeactivateClose = true;
                         try
@@ -2750,7 +2755,7 @@ namespace WinBins.Views
 
                     if (!isFolderTarget)
                     {
-                        menu.Items.Add(FluentTheme.CreateMenuItem("Open file location", () =>
+                        menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.openFileLocation"), () =>
                         {
                             HidePopup();
                             LauncherService.OpenItemLocation(item);
@@ -2759,7 +2764,7 @@ namespace WinBins.Views
 
                     if (hasShellTarget)
                     {
-                        menu.Items.Add(FluentTheme.CreateMenuItem("Show more options", () =>
+                        menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.showMoreOptions"), () =>
                         {
                             _suppressDeactivateClose = true;
                             Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
@@ -2789,7 +2794,7 @@ namespace WinBins.Views
             // Category / Tab quick submenu
             var catMenu = new MenuItem
             {
-                Header = string.IsNullOrWhiteSpace(item.Section) ? "Set category / tab" : $"Category: {item.Section}",
+                Header = string.IsNullOrWhiteSpace(item.Section) ? L.T("menu.setCategory") : L.T("menu.categoryNamed", item.Section),
                 Style = FluentTheme.CreateWin11MenuItemStyle(),
                 Icon = FluentTheme.CreateFluentIcon("\uE8EC", 13.5)
             };
@@ -2809,7 +2814,7 @@ namespace WinBins.Views
                     _onBinModified?.Invoke(_currentBin);
                 }, iconGlyph: string.Equals(item.Section, capturedCat, StringComparison.OrdinalIgnoreCase) ? "\uE73E" : null));
             }
-            catMenu.Items.Add(FluentTheme.CreateMenuItem("New category / tab...", () =>
+            catMenu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.newCategory"), () =>
             {
                 _suppressDeactivateClose = true;
                 try
@@ -2834,7 +2839,7 @@ namespace WinBins.Views
             }, iconGlyph: "\uE710"));
             if (!string.IsNullOrWhiteSpace(item.Section))
             {
-                catMenu.Items.Add(FluentTheme.CreateMenuItem("Clear category", () =>
+                catMenu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.clearCategory"), () =>
                 {
                     item.Section = string.Empty;
                     _configService.Save(notify: false);
@@ -2846,7 +2851,7 @@ namespace WinBins.Views
 
             if (!string.IsNullOrWhiteSpace(item.CustomIconPath))
             {
-                menu.Items.Add(FluentTheme.CreateMenuItem("Reset default icon", () =>
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.resetDefaultIcon"), () =>
                 {
                     if (_currentBin != null)
                     {
@@ -2864,7 +2869,7 @@ namespace WinBins.Views
             if (!isPackaged && !string.IsNullOrWhiteSpace(defaultName) &&
                 !string.Equals(item.Name, defaultName, StringComparison.Ordinal))
             {
-                menu.Items.Add(FluentTheme.CreateMenuItem("Reset default name", () =>
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.resetDefaultName"), () =>
                 {
                     item.Name = defaultName;
                     _configService.Save(notify: false);
@@ -2873,7 +2878,7 @@ namespace WinBins.Views
                 }, iconGlyph: "\uE777"));
             }
 
-            menu.Items.Add(FluentTheme.CreateMenuItem("Remove", () =>
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.remove"), () =>
             {
                 if (_currentBin != null)
                 {
@@ -2893,7 +2898,7 @@ namespace WinBins.Views
                 new FluentTheme.MenuIconAction
                 {
                     Glyph = "\uE70F",
-                    ToolTip = "Rename...",
+                    ToolTip = L.T("menu.renameTooltip"),
                     OnClick = () =>
                     {
                         _suppressDeactivateClose = true;
@@ -2924,7 +2929,7 @@ namespace WinBins.Views
                 new FluentTheme.MenuIconAction
                 {
                     Glyph = "\uEB9F",
-                    ToolTip = "Change icon...",
+                    ToolTip = L.T("menu.changeIconTooltip"),
                     OnClick = () =>
                     {
                         _suppressDeactivateClose = true;
@@ -2961,21 +2966,21 @@ namespace WinBins.Views
                 new FluentTheme.MenuIconAction
                 {
                     Glyph = "\uE74A",
-                    ToolTip = "Move earlier",
+                    ToolTip = L.T("menu.moveEarlierTooltip"),
                     IsEnabled = index > 0,
                     OnClick = () => MoveItem(index, index - 1)
                 },
                 new FluentTheme.MenuIconAction
                 {
                     Glyph = "\uE74B",
-                    ToolTip = "Move later",
+                    ToolTip = L.T("menu.moveLaterTooltip"),
                     IsEnabled = _currentBin != null && index < _currentBin.Items.Count - 1,
                     OnClick = () => MoveItem(index, index + 1)
                 },
                 new FluentTheme.MenuIconAction
                 {
                     Glyph = "\uE946",
-                    ToolTip = "Properties...",
+                    ToolTip = L.T("menu.propertiesTooltip"),
                     OnClick = () =>
                     {
                         _suppressDeactivateClose = true;
@@ -3028,10 +3033,10 @@ namespace WinBins.Views
             menu.PlacementTarget = btn;
             menu.Placement = PlacementMode.Bottom;
 
-            menu.Items.Add(FluentTheme.CreateMenuItem("Installed / Store App...", AddFromStartMenu, iconGlyph: "\uE737"));
-            menu.Items.Add(FluentTheme.CreateMenuItem("App or Shortcut...", AddFilesViaDialog, iconGlyph: "\uE7C3"));
-            menu.Items.Add(FluentTheme.CreateMenuItem("Folder...", AddFolderViaDialog, iconGlyph: "\uE8B7"));
-            menu.Items.Add(FluentTheme.CreateMenuItem("Website / URL...", AddUrlViaDialog, iconGlyph: "\uE774"));
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("bin.addMenu.installed"), AddFromStartMenu, iconGlyph: "\uE737"));
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("bin.addMenu.appOrShortcut"), AddFilesViaDialog, iconGlyph: "\uE7C3"));
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("bin.addMenu.folder"), AddFolderViaDialog, iconGlyph: "\uE8B7"));
+            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("bin.addMenu.url"), AddUrlViaDialog, iconGlyph: "\uE774"));
             menu.Items.Add(FluentTheme.CreateMenuSeparator());
             menu.Items.Add(BuildSystemActionsSubmenu(sysItem =>
             {

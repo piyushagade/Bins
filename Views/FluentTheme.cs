@@ -484,7 +484,7 @@ namespace WinBins.Views
                 });
             dropBorder.SetValue(FrameworkElement.MaxHeightProperty, 260.0);
 
-            var sv = new FrameworkElementFactory(typeof(ScrollViewer));
+            var sv = new FrameworkElementFactory(typeof(ScrollViewer), "DropDownScrollViewer");
             sv.SetValue(ScrollViewer.VerticalScrollBarVisibilityProperty, ScrollBarVisibility.Auto);
             sv.SetValue(ScrollViewer.HorizontalScrollBarVisibilityProperty, ScrollBarVisibility.Disabled);
             var itemsPresenter = new FrameworkElementFactory(typeof(ItemsPresenter));
@@ -495,6 +495,17 @@ namespace WinBins.Views
 
             template.VisualTree = rootGrid;
             style.Setters.Add(new Setter(Control.TemplateProperty, template));
+            style.Setters.Add(new EventSetter(UIElement.PreviewMouseWheelEvent, new MouseWheelEventHandler((sender, e) =>
+            {
+                if (sender is ComboBox cb && cb.IsDropDownOpen)
+                {
+                    if (cb.Template?.FindName("DropDownScrollViewer", cb) is ScrollViewer dropSv)
+                    {
+                        dropSv.ScrollToVerticalOffset(dropSv.VerticalOffset - (e.Delta / 3.0));
+                        e.Handled = true;
+                    }
+                }
+            })));
             return style;
         }
 

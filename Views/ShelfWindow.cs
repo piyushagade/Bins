@@ -67,7 +67,7 @@ namespace WinBins.Views
             _onOpenSettings = onOpenSettings;
             _parentShelf = parentShelf;
 
-            Title = "Shelf";
+            Title = L.T("shelf.title");
             SizeToContent = SizeToContent.WidthAndHeight;
             WindowStartupLocation = WindowStartupLocation.Manual;
             ResizeMode = ResizeMode.NoResize;
@@ -411,7 +411,7 @@ namespace WinBins.Views
 
             stack.Children.Add(new TextBlock
             {
-                Text = "Your Shelf is empty",
+                Text = L.T("shelf.popup.emptyTitle"),
                 FontSize = 13,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = FluentTheme.TextPrimary,
@@ -420,7 +420,7 @@ namespace WinBins.Views
 
             stack.Children.Add(new TextBlock
             {
-                Text = "Enable \"Add to Shelf\" on any Bin in Settings, or add all your Bins now.",
+                Text = L.T("shelf.popup.emptyDesc"),
                 FontSize = 11.5,
                 Foreground = FluentTheme.TextSecondary,
                 TextWrapping = TextWrapping.Wrap,
@@ -429,7 +429,7 @@ namespace WinBins.Views
             });
 
             var btnRow = new StackPanel { Orientation = Orientation.Horizontal };
-            var addAllBtn = FluentTheme.CreateButton("Add all Bins", isPrimary: true);
+            var addAllBtn = FluentTheme.CreateButton(L.T("shelf.popup.addAllBins"), isPrimary: true);
             addAllBtn.Click += (_, __) =>
             {
                 if (_configService?.Current?.Bins != null)
@@ -446,7 +446,7 @@ namespace WinBins.Views
             addAllBtn.Margin = new Thickness(0, 0, 8, 0);
             btnRow.Children.Add(addAllBtn);
 
-            var customizeBtn = FluentTheme.CreateButton("Settings", isPrimary: false);
+            var customizeBtn = FluentTheme.CreateButton(L.T("settings.title"), isPrimary: false);
             customizeBtn.Click += (_, __) =>
             {
                 CloseEntireCascade();
@@ -627,7 +627,7 @@ namespace WinBins.Views
                         Height = 6,
                         Margin = new Thickness(2, 3, 2, 3),
                         Cursor = Cursors.Hand,
-                        ToolTip = $"Page {targetPage + 1} of {pageCount}"
+                        ToolTip = L.T("shelf.popup.pageTooltip", targetPage + 1, pageCount)
                     };
                     dot.MouseLeftButtonUp += (_, e) =>
                     {
@@ -760,7 +760,7 @@ namespace WinBins.Views
             {
                 _contentPanel.Children.Add(new TextBlock
                 {
-                    Text = "(Empty Bin)",
+                    Text = L.T("shelf.popup.emptyBin"),
                     FontSize = 12,
                     Foreground = FluentTheme.TextMuted,
                     Margin = new Thickness(12, 8, 12, 8)
@@ -786,7 +786,7 @@ namespace WinBins.Views
             {
                 _contentPanel.Children.Add(new TextBlock
                 {
-                    Text = "(Folder not found)",
+                    Text = L.T("shelf.popup.folderNotFound"),
                     FontSize = 12,
                     Foreground = FluentTheme.TextMuted,
                     Margin = new Thickness(12, 8, 12, 8)
@@ -829,7 +829,7 @@ namespace WinBins.Views
             if (string.IsNullOrWhiteSpace(folderName))
                 folderName = folderPath;
 
-            AddActionRow("\uE8B7", $"Open {folderName}", () =>
+            AddActionRow("\uE8B7", L.T("shelf.popup.openFolder", folderName), () =>
             {
                 LaunchAndMaybeClose(new BinItem
                 {
@@ -844,7 +844,7 @@ namespace WinBins.Views
                 AddDivider();
                 _contentPanel.Children.Add(new TextBlock
                 {
-                    Text = "(Empty folder)",
+                    Text = L.T("shelf.popup.emptyFolder"),
                     FontSize = 12,
                     Foreground = FluentTheme.TextMuted,
                     Margin = new Thickness(12, 8, 12, 8)
@@ -1201,7 +1201,7 @@ namespace WinBins.Views
                 bool openingShellMenu = false;
                 bool extended = (Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift;
 
-                menu.Items.Add(FluentTheme.CreateMenuItem("Open", () =>
+                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.open"), () =>
                 {
                     LaunchAndMaybeClose(entry.Item);
                 }, iconGlyph: "\uE8A7"));
@@ -1211,7 +1211,7 @@ namespace WinBins.Views
                     bool isFolderTarget = entry.Item.Kind == BinItemKind.Folder || Directory.Exists(targetExpanded);
                     if (!isFolderTarget)
                     {
-                        menu.Items.Add(FluentTheme.CreateMenuItem("Run as administrator", () =>
+                        menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.runAsAdmin"), () =>
                         {
                             CloseEntireCascade();
                             LauncherService.LaunchItem(entry.Item, runAsAdmin: true);
@@ -1222,14 +1222,14 @@ namespace WinBins.Views
 
                     if (!isFolderTarget)
                     {
-                        menu.Items.Add(FluentTheme.CreateMenuItem("Open file location", () =>
+                        menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.openFileLocation"), () =>
                         {
                             CloseEntireCascade();
                             LauncherService.OpenItemLocation(entry.Item);
                         }, iconGlyph: "\uE8B7"));
                     }
 
-                    menu.Items.Add(FluentTheme.CreateMenuItem("Show more options", () =>
+                    menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.showMoreOptions"), () =>
                     {
                         openingShellMenu = true;
                         _isShowingContextMenu = true;
@@ -1299,12 +1299,12 @@ namespace WinBins.Views
 
             // Header
             var header = new DockPanel { Margin = new Thickness(6, 4, 6, 8) };
-            var closeBtn = FluentTheme.CreateIconButton("\uE711", "Close Shelf", isDanger: true);
+            var closeBtn = FluentTheme.CreateIconButton("\uE711", L.T("shelf.popup.closeTooltip"), isDanger: true);
             closeBtn.Click += (_, __) => CloseEntireCascade();
             DockPanel.SetDock(closeBtn, Dock.Right);
             header.Children.Add(closeBtn);
 
-            var settingsBtn = FluentTheme.CreateIconButton("\uE713", "Customize Shelf");
+            var settingsBtn = FluentTheme.CreateIconButton("\uE713", L.T("shelf.popup.customizeTooltip"));
             settingsBtn.Click += (_, __) =>
             {
                 CloseEntireCascade();
@@ -1316,7 +1316,7 @@ namespace WinBins.Views
 
             header.Children.Add(new TextBlock
             {
-                Text = "Shelf",
+                Text = L.T("shelf.title"),
                 FontSize = 13.5,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = FluentTheme.TextPrimary,
@@ -1371,7 +1371,7 @@ namespace WinBins.Views
         private void BuildGridBinDetail(BinGroup bin)
         {
             var header = new DockPanel { Margin = new Thickness(4, 4, 4, 8) };
-            var backBtn = FluentTheme.CreateIconButton("\uE72B", "Back");
+            var backBtn = FluentTheme.CreateIconButton("\uE72B", L.T("shelf.popup.backTooltip"));
             backBtn.Click += (_, __) =>
             {
                 if (_gridNavStack.Count > 0)
@@ -1382,7 +1382,7 @@ namespace WinBins.Views
             DockPanel.SetDock(backBtn, Dock.Left);
             header.Children.Add(backBtn);
 
-            var closeBtn = FluentTheme.CreateIconButton("\uE711", "Close Shelf", isDanger: true);
+            var closeBtn = FluentTheme.CreateIconButton("\uE711", L.T("shelf.popup.closeTooltip"), isDanger: true);
             closeBtn.Click += (_, __) => CloseEntireCascade();
             DockPanel.SetDock(closeBtn, Dock.Right);
             header.Children.Add(closeBtn);
