@@ -38,7 +38,7 @@ namespace WinBins.Views
 
             bool isEdit = !string.IsNullOrWhiteSpace(initialUrl);
 
-            Title = isEdit ? "Edit Website / URL" : "Add Website / URL";
+            Title = isEdit ? L.T("dialog.url.editTitle") : L.T("dialog.url.addTitle");
             Width = 468;
             SizeToContent = SizeToContent.Height;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -72,7 +72,7 @@ namespace WinBins.Views
 
             root.Children.Add(new TextBlock
             {
-                Text = "Website URL",
+                Text = L.T("dialog.url.urlLabel"),
                 FontSize = 12.5,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = FluentTheme.TextSecondary,
@@ -90,7 +90,7 @@ namespace WinBins.Views
 
             _validationText = new TextBlock
             {
-                Text = "Please enter a valid web address (e.g., https://github.com).",
+                Text = L.T("dialog.url.validation"),
                 FontSize = 12,
                 Foreground = FluentTheme.DangerBrush,
                 Margin = new Thickness(2, 5, 0, 0),
@@ -100,14 +100,14 @@ namespace WinBins.Views
 
             root.Children.Add(new TextBlock
             {
-                Text = "Display name (optional)",
+                Text = L.T("dialog.url.nameLabel"),
                 FontSize = 12.5,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = FluentTheme.TextSecondary,
                 Margin = new Thickness(0, 14, 0, 6)
             });
 
-            _nameBox = FluentTheme.CreateTextBox(initialName ?? string.Empty, "Auto-filled from domain if left blank");
+            _nameBox = FluentTheme.CreateTextBox(initialName ?? string.Empty, L.T("dialog.url.namePlaceholder"));
             _nameBox.KeyDown += Input_KeyDown;
             root.Children.Add(_nameBox);
 
@@ -141,13 +141,13 @@ namespace WinBins.Views
             var iconTextStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             iconTextStack.Children.Add(new TextBlock
             {
-                Text = "Shortcut icon",
+                Text = L.T("dialog.url.iconTitle"),
                 FontSize = 13,
                 Foreground = FluentTheme.TextPrimary
             });
             iconTextStack.Children.Add(new TextBlock
             {
-                Text = "Auto-fetches site icon, or choose a custom one",
+                Text = L.T("dialog.url.iconDesc"),
                 FontSize = 11.5,
                 Foreground = FluentTheme.TextMuted,
                 Margin = new Thickness(0, 1, 10, 0)
@@ -171,7 +171,7 @@ namespace WinBins.Views
             };
             iconBtnGroup.Children.Add(_resetIconBtn);
 
-            var chooseIconBtn = FluentTheme.CreateButton("Choose...", padding: new Thickness(10, 5, 11, 5), iconGlyph: "\uEB9F");
+            var chooseIconBtn = FluentTheme.CreateButton(L.T("common.choose"), padding: new Thickness(10, 5, 11, 5), iconGlyph: "\uEB9F");
             chooseIconBtn.Click += ChooseIcon_Click;
             iconBtnGroup.Children.Add(chooseIconBtn);
 
@@ -189,7 +189,7 @@ namespace WinBins.Views
                 Margin = new Thickness(0, 18, 0, 0)
             };
 
-            var cancelBtn = FluentTheme.CreateButton("Cancel");
+            var cancelBtn = FluentTheme.CreateButton(L.T("common.cancel"));
             cancelBtn.Margin = new Thickness(0, 0, 8, 0);
             cancelBtn.Click += (_, __) =>
             {
@@ -197,7 +197,7 @@ namespace WinBins.Views
                 Close();
             };
 
-            var saveBtn = FluentTheme.CreateButton(isEdit ? "Save" : "Add URL", isPrimary: true);
+            var saveBtn = FluentTheme.CreateButton(isEdit ? L.T("common.save") : L.T("dialog.url.addBtn"), isPrimary: true);
             saveBtn.Click += (_, __) => Confirm();
 
             btnRow.Children.Add(cancelBtn);

@@ -192,7 +192,9 @@ namespace WinBins.Views
         private CheckBox _shelfShowAtRootToggle;
         private CheckBox _shelfEnabledToggle;
         private CheckBox _stashEnabledToggle;
+        private Border _stashPlacementCard;
         private ComboBox _stashPlacementCombo;
+        private Border _stashClearOnDragCard;
         private CheckBox _stashClearOnDragToggle;
         private StackPanel _shelfConfigContainer;
         private ComboBox _shelfMouseCombo;
@@ -632,19 +634,20 @@ namespace WinBins.Views
                         _stashPlacementCombo.SelectedIndex = Math.Max(0, Math.Min(1, (int)_configService.Current.StashPlacement));
                     if (_stashClearOnDragToggle != null)
                         _stashClearOnDragToggle.IsChecked = _configService.Current.StashClearOnDragOut;
+                    UpdateStashDependentControlsEnabled(_configService.Current.StashEnabled);
 
                     if (_globalSearchHotkeyLabel != null && _globalSearchHotkeyBtn != null && _clearGlobalSearchHotkeyBtn != null)
                     {
                         bool hasGlobalHk = !string.IsNullOrWhiteSpace(_configService.Current.GlobalSearchHotkey);
                         if (_isRecordingGlobalSearchHotkey)
                         {
-                            _globalSearchHotkeyLabel.Text = "Press keys...";
+                            _globalSearchHotkeyLabel.Text = L.T("common.pressKeys");
                             _globalSearchHotkeyLabel.Foreground = FluentTheme.AccentBrush;
                             _globalSearchHotkeyBtn.BorderBrush = FluentTheme.AccentBrush;
                         }
                         else
                         {
-                            _globalSearchHotkeyLabel.Text = hasGlobalHk ? _configService.Current.GlobalSearchHotkey : "Set shortcut...";
+                            _globalSearchHotkeyLabel.Text = hasGlobalHk ? _configService.Current.GlobalSearchHotkey : L.T("shelf.trigger.hotkey.set");
                             _globalSearchHotkeyLabel.Foreground = hasGlobalHk ? FluentTheme.TextPrimary : FluentTheme.TextSecondary;
                             _globalSearchHotkeyBtn.BorderBrush = FluentTheme.SurfaceStroke;
                         }
@@ -711,13 +714,13 @@ namespace WinBins.Views
                         bool hasShelfHk = !string.IsNullOrWhiteSpace(_configService.Current.ShelfHotkey);
                         if (_isRecordingShelfHotkey)
                         {
-                            _shelfHotkeyLabel.Text = "Press keys...";
+                            _shelfHotkeyLabel.Text = L.T("common.pressKeys");
                             _shelfHotkeyLabel.Foreground = FluentTheme.AccentBrush;
                             _shelfHotkeyBtn.BorderBrush = FluentTheme.AccentBrush;
                         }
                         else
                         {
-                            _shelfHotkeyLabel.Text = hasShelfHk ? _configService.Current.ShelfHotkey : "Set shortcut...";
+                            _shelfHotkeyLabel.Text = hasShelfHk ? _configService.Current.ShelfHotkey : L.T("shelf.trigger.hotkey.set");
                             _shelfHotkeyLabel.Foreground = hasShelfHk ? FluentTheme.TextPrimary : FluentTheme.TextSecondary;
                             _shelfHotkeyBtn.BorderBrush = FluentTheme.SurfaceStroke;
                         }
@@ -1342,7 +1345,7 @@ namespace WinBins.Views
             var sectionsStack = new StackPanel();
 
             // ==================== SECTION 1: APPEARANCE ====================
-            sectionsStack.Children.Add(CreateDrawerSectionLabel("Appearance", isFirst: true));
+            sectionsStack.Children.Add(CreateDrawerSectionLabel(L.T("flyoutOpt.appearance"), isFirst: true));
 
             var appearanceCard = CreateDrawerGroupCard();
             var appearanceRows = new StackPanel();
@@ -1360,9 +1363,9 @@ namespace WinBins.Views
             var segRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             _gridSegmentBtn = CreateSegmentOption(null, "2×2", out _gridSegmentText, () => SetIconMode(BinIconMode.GridMosaic));
             _grid3x3SegmentBtn = CreateSegmentOption(null, "3×3", out _grid3x3SegmentText, () => SetIconMode(BinIconMode.Grid3x3));
-            _fannedSegmentBtn = CreateSegmentOption(null, "Stack", out _fannedSegmentText, () => SetIconMode(BinIconMode.FannedStack));
-            _badgeSegmentBtn = CreateSegmentOption(null, "Badge", out _badgeSegmentText, () => SetIconMode(BinIconMode.BadgeMonogram));
-            _customSegmentBtn = CreateSegmentOption(null, "Custom", out _customSegmentText, () => SetIconMode(BinIconMode.CustomIcon));
+            _fannedSegmentBtn = CreateSegmentOption(null, L.T("flyoutOpt.stack"), out _fannedSegmentText, () => SetIconMode(BinIconMode.FannedStack));
+            _badgeSegmentBtn = CreateSegmentOption(null, L.T("flyoutOpt.badge"), out _badgeSegmentText, () => SetIconMode(BinIconMode.BadgeMonogram));
+            _customSegmentBtn = CreateSegmentOption(null, L.T("flyoutOpt.custom"), out _customSegmentText, () => SetIconMode(BinIconMode.CustomIcon));
             segRow.Children.Add(_gridSegmentBtn);
             segRow.Children.Add(_grid3x3SegmentBtn);
             segRow.Children.Add(_fannedSegmentBtn);
@@ -1373,7 +1376,7 @@ namespace WinBins.Views
             var iconStyleBlock = new StackPanel { Margin = new Thickness(12, 9, 12, 9) };
             iconStyleBlock.Children.Add(new TextBlock
             {
-                Text = "Bin icon",
+                Text = L.T("flyoutOpt.binIcon"),
                 FontSize = 12.5,
                 Foreground = FluentTheme.TextPrimary,
                 Margin = new Thickness(0, 0, 0, 7)
@@ -1385,7 +1388,7 @@ namespace WinBins.Views
             // Conditional Emoji / Monogram Badge text input (visible when Badge mode is active)
             _badgeTextRowWrapper = new StackPanel { Visibility = Visibility.Collapsed };
             _badgeTextRowWrapper.Children.Add(CreateSettingsRowDivider());
-            _badgeTextBox = FluentTheme.CreateTextBox("", "Emoji or 1-3 letters");
+            _badgeTextBox = FluentTheme.CreateTextBox("", L.T("flyoutOpt.badgePlaceholder"));
             _badgeTextBox.Width = 140;
             _badgeTextBox.FontSize = 12.5;
             _badgeTextBox.TextChanged += (_, __) =>
@@ -1395,7 +1398,7 @@ namespace WinBins.Views
                 _selectedBin.BadgeText = _badgeTextBox.Text ?? string.Empty;
                 SaveAndSyncSelectedBin(bumpIcon: true);
             };
-            _badgeTextRowWrapper.Children.Add(CreateFlyoutSettingRow("Badge text", _badgeTextBox));
+            _badgeTextRowWrapper.Children.Add(CreateFlyoutSettingRow(L.T("flyoutOpt.badgeText"), _badgeTextBox));
             appearanceRows.Children.Add(_badgeTextRowWrapper);
 
             // Conditional Mosaic Backplate toggle (visible when Grid/3x3/Stack mosaic is active)
@@ -1405,7 +1408,7 @@ namespace WinBins.Views
             _mosaicBackplateToggle.ToolTip = "Render a subtle frosted rounded squircle backplate behind the 2x2 taskbar mosaic icon";
             _mosaicBackplateToggle.Checked += MosaicBackplate_Changed;
             _mosaicBackplateToggle.Unchecked += MosaicBackplate_Changed;
-            _mosaicBackplateRowWrapper.Children.Add(CreateFlyoutSettingRow("Icon backplate", _mosaicBackplateToggle));
+            _mosaicBackplateRowWrapper.Children.Add(CreateFlyoutSettingRow(L.T("flyoutOpt.iconBackplate"), _mosaicBackplateToggle));
             appearanceRows.Children.Add(_mosaicBackplateRowWrapper);
 
             appearanceRows.Children.Add(CreateSettingsRowDivider());
@@ -1453,7 +1456,7 @@ namespace WinBins.Views
                 _accentSwatchItems.Add(Tuple.Create(presetHex, swatchDot, checkGlyph));
                 swatchesRow.Children.Add(swatchDot);
             }
-            appearanceRows.Children.Add(CreateFlyoutSettingRow("Accent tint", swatchesRow));
+            appearanceRows.Children.Add(CreateFlyoutSettingRow(L.T("flyoutOpt.accentTint"), swatchesRow));
 
             // Conditional Custom Icon picker sub-row (visible when Custom is active)
             _customIconRowWrapper = new StackPanel { Visibility = Visibility.Collapsed };
@@ -1472,7 +1475,7 @@ namespace WinBins.Views
             customBtnInner.Children.Add(_customIconPreviewImg);
             customBtnInner.Children.Add(new TextBlock
             {
-                Text = "Choose...",
+                Text = L.T("common.choose"),
                 FontSize = 12,
                 Foreground = FluentTheme.TextSecondary,
                 VerticalAlignment = VerticalAlignment.Center
@@ -1482,7 +1485,7 @@ namespace WinBins.Views
             _changeCustomIconBtn.Content = customBtnInner;
             _changeCustomIconBtn.ToolTip = "Pick a custom taskbar icon for this Bin";
             _changeCustomIconBtn.Click += ChooseCustomIcon_Click;
-            _customIconRowWrapper.Children.Add(CreateFlyoutSettingRow("Custom icon", _changeCustomIconBtn));
+            _customIconRowWrapper.Children.Add(CreateFlyoutSettingRow(L.T("flyoutOpt.customIcon"), _changeCustomIconBtn));
             appearanceRows.Children.Add(_customIconRowWrapper);
 
             appearanceRows.Children.Add(CreateSettingsRowDivider());
@@ -1519,7 +1522,7 @@ namespace WinBins.Views
 
             _flyoutIconBtnLabel = new TextBlock
             {
-                Text = "Set icon...",
+                Text = L.T("flyoutOpt.setIcon"),
                 FontSize = 12,
                 Foreground = FluentTheme.TextSecondary,
                 VerticalAlignment = VerticalAlignment.Center
@@ -1545,14 +1548,14 @@ namespace WinBins.Views
             };
             iconRightGroup.Children.Add(_clearFlyoutIconBtn);
 
-            appearanceRows.Children.Add(CreateFlyoutSettingRow("Header icon", iconRightGroup));
+            appearanceRows.Children.Add(CreateFlyoutSettingRow(L.T("flyoutOpt.headerIcon"), iconRightGroup));
             appearanceRows.Children.Add(CreateSettingsRowDivider());
 
             _hideRunningAppsBinToggle = FluentTheme.CreateToggleCheckBox(null, false);
             _hideRunningAppsBinToggle.ToolTip = "Prevent apps in this Bin from appearing separately on the taskbar when opened";
             _hideRunningAppsBinToggle.Checked += HideRunningAppsBin_Changed;
             _hideRunningAppsBinToggle.Unchecked += HideRunningAppsBin_Changed;
-            var hideOpenRow = CreateFlyoutSettingRow("Keep open apps in Bin", _hideRunningAppsBinToggle);
+            var hideOpenRow = CreateFlyoutSettingRow(L.T("flyoutOpt.keepOpenApps"), _hideRunningAppsBinToggle);
             hideOpenRow.ToolTip = "Prevent apps in this Bin from appearing separately on the taskbar when opened";
             appearanceRows.Children.Add(hideOpenRow);
             appearanceRows.Children.Add(CreateSettingsRowDivider());
@@ -1565,7 +1568,7 @@ namespace WinBins.Views
             };
             _hotkeyRecordLabel = new TextBlock
             {
-                Text = "Set shortcut...",
+                Text = L.T("shelf.trigger.hotkey.set"),
                 FontSize = 12,
                 Foreground = FluentTheme.TextSecondary,
                 VerticalAlignment = VerticalAlignment.Center
@@ -1599,13 +1602,13 @@ namespace WinBins.Views
             };
             hotkeyRightGroup.Children.Add(_clearHotkeyBtn);
 
-            appearanceRows.Children.Add(CreateFlyoutSettingRow("Shortcut key", hotkeyRightGroup));
+            appearanceRows.Children.Add(CreateFlyoutSettingRow(L.T("flyoutOpt.shortcutKey"), hotkeyRightGroup));
 
             appearanceCard.Child = appearanceRows;
             sectionsStack.Children.Add(appearanceCard);
 
             // ==================== SECTION 2: LAYOUT ====================
-            sectionsStack.Children.Add(CreateDrawerSectionLabel("Layout"));
+            sectionsStack.Children.Add(CreateDrawerSectionLabel(L.T("flyoutOpt.layout")));
 
             var layoutCard = CreateDrawerGroupCard();
             var layoutRows = new StackPanel();
@@ -1619,29 +1622,29 @@ namespace WinBins.Views
                 Padding = new Thickness(2)
             };
             var densityRow = new StackPanel { Orientation = Orientation.Horizontal };
-            _densityCompactBtn = CreateSegmentOption(null, "Compact", out _densityCompactText, () => SetDensity(BinFlyoutDensity.Compact));
-            _densityNormalBtn = CreateSegmentOption(null, "Normal", out _densityNormalText, () => SetDensity(BinFlyoutDensity.Normal));
-            _densitySpaciousBtn = CreateSegmentOption(null, "Spacious", out _densitySpaciousText, () => SetDensity(BinFlyoutDensity.Spacious));
+            _densityCompactBtn = CreateSegmentOption(null, L.T("shelf.bottomDensity.compact"), out _densityCompactText, () => SetDensity(BinFlyoutDensity.Compact));
+            _densityNormalBtn = CreateSegmentOption(null, L.T("shelf.bottomDensity.normal"), out _densityNormalText, () => SetDensity(BinFlyoutDensity.Normal));
+            _densitySpaciousBtn = CreateSegmentOption(null, L.T("shelf.bottomDensity.spacious"), out _densitySpaciousText, () => SetDensity(BinFlyoutDensity.Spacious));
             densityRow.Children.Add(_densityCompactBtn);
             densityRow.Children.Add(_densityNormalBtn);
             densityRow.Children.Add(_densitySpaciousBtn);
             densityTrack.Child = densityRow;
 
-            layoutRows.Children.Add(CreateFlyoutSettingRow("Size", densityTrack));
+            layoutRows.Children.Add(CreateFlyoutSettingRow(L.T("flyoutOpt.size"), densityTrack));
             layoutRows.Children.Add(CreateSettingsRowDivider());
 
             layoutRows.Children.Add(CreateFlyoutSettingRow(
-                "Columns",
+                L.T("flyoutOpt.columns"),
                 CreateBareStepper("columns", out _columnsValueText, () => AdjustColumns(-1), () => AdjustColumns(+1), valueWidth: 32)));
             layoutRows.Children.Add(CreateSettingsRowDivider());
 
             layoutRows.Children.Add(CreateFlyoutSettingRow(
-                "Rows",
+                L.T("flyoutOpt.rows"),
                 CreateBareStepper("rows", out _rowsValueText, () => AdjustMaxRows(-1), () => AdjustMaxRows(+1), valueWidth: 40)));
             layoutRows.Children.Add(CreateSettingsRowDivider());
 
             layoutRows.Children.Add(CreateFlyoutSettingRow(
-                "Padding",
+                L.T("flyoutOpt.padding"),
                 CreateBareStepper("padding", out _paddingValueText, () => AdjustItemPadding(-2), () => AdjustItemPadding(+2), valueWidth: 42)));
             layoutRows.Children.Add(CreateSettingsRowDivider());
 
@@ -1655,19 +1658,19 @@ namespace WinBins.Views
                 ToolTip = "Display item categories as pill tabs or stacked headers in the flyout"
             };
             var sectionLayoutRow = new StackPanel { Orientation = Orientation.Horizontal };
-            _sectionTabsBtn = CreateSegmentOption(null, "Tabs", out _sectionTabsText, () => SetSectionLayout(BinSectionLayout.Tabs));
-            _sectionHeadersBtn = CreateSegmentOption(null, "Headers", out _sectionHeadersText, () => SetSectionLayout(BinSectionLayout.StackedHeaders));
+            _sectionTabsBtn = CreateSegmentOption(null, L.T("flyoutOpt.tabs"), out _sectionTabsText, () => SetSectionLayout(BinSectionLayout.Tabs));
+            _sectionHeadersBtn = CreateSegmentOption(null, L.T("flyoutOpt.headers"), out _sectionHeadersText, () => SetSectionLayout(BinSectionLayout.StackedHeaders));
             sectionLayoutRow.Children.Add(_sectionTabsBtn);
             sectionLayoutRow.Children.Add(_sectionHeadersBtn);
             sectionLayoutTrack.Child = sectionLayoutRow;
-            layoutRows.Children.Add(CreateFlyoutSettingRow("Categories", sectionLayoutTrack));
+            layoutRows.Children.Add(CreateFlyoutSettingRow(L.T("flyoutOpt.categories"), sectionLayoutTrack));
             layoutRows.Children.Add(CreateSettingsRowDivider());
 
             _floatOpenAppsToggle = FluentTheme.CreateToggleCheckBox(null, false);
             _floatOpenAppsToggle.ToolTip = "Automatically show currently open apps at the top of the Bin flyout";
             _floatOpenAppsToggle.Checked += FloatOpenAppsToggle_Changed;
             _floatOpenAppsToggle.Unchecked += FloatOpenAppsToggle_Changed;
-            var floatOpenRow = CreateFlyoutSettingRow("Float open apps first", _floatOpenAppsToggle);
+            var floatOpenRow = CreateFlyoutSettingRow(L.T("flyoutOpt.floatOpenApps"), _floatOpenAppsToggle);
             floatOpenRow.ToolTip = "Automatically show currently open apps at the top of the Bin flyout";
             layoutRows.Children.Add(floatOpenRow);
 
@@ -1675,7 +1678,7 @@ namespace WinBins.Views
             sectionsStack.Children.Add(layoutCard);
 
             // ==================== SECTION 3: SMART FOLDER (LIVE) ====================
-            sectionsStack.Children.Add(CreateDrawerSectionLabel("Smart folder (Live)"));
+            sectionsStack.Children.Add(CreateDrawerSectionLabel(L.T("flyoutOpt.smartFolder")));
 
             var liveFolderCard = CreateDrawerGroupCard();
             var liveFolderRows = new StackPanel();
@@ -1701,7 +1704,7 @@ namespace WinBins.Views
             });
             _liveFolderBtnLabel = new TextBlock
             {
-                Text = "Set folder...",
+                Text = L.T("flyoutOpt.setFolder"),
                 FontSize = 12,
                 MaxWidth = 132,
                 TextTrimming = TextTrimming.CharacterEllipsis,
@@ -1729,7 +1732,7 @@ namespace WinBins.Views
             };
             liveFolderRightGroup.Children.Add(_clearLiveFolderBtn);
 
-            liveFolderRows.Children.Add(CreateFlyoutSettingRow("Live folder", liveFolderRightGroup));
+            liveFolderRows.Children.Add(CreateFlyoutSettingRow(L.T("flyoutOpt.liveFolder"), liveFolderRightGroup));
 
             liveFolderRows.Children.Add(CreateSettingsRowDivider());
             _liveRecentToggle = FluentTheme.CreateToggleCheckBox(null, false);
@@ -1746,7 +1749,7 @@ namespace WinBins.Views
                 _selectedBin.LiveFolderRecentMode = false;
                 SaveAndSyncSelectedBin(bumpIcon: true);
             };
-            liveFolderRows.Children.Add(CreateFlyoutSettingRow("Windows Recent Files", _liveRecentToggle));
+            liveFolderRows.Children.Add(CreateFlyoutSettingRow(L.T("flyoutOpt.recentFiles"), _liveRecentToggle));
 
             _liveFolderDetailsWrapper = new StackPanel { Visibility = Visibility.Collapsed };
             _liveFolderDetailsWrapper.Children.Add(CreateSettingsRowDivider());
@@ -1774,7 +1777,7 @@ namespace WinBins.Views
                     ke.Handled = true;
                 }
             };
-            _liveFolderDetailsWrapper.Children.Add(CreateFlyoutSettingRow("File filter", _liveFilterTextBox));
+            _liveFolderDetailsWrapper.Children.Add(CreateFlyoutSettingRow(L.T("flyoutOpt.fileFilter"), _liveFilterTextBox));
             _liveFolderDetailsWrapper.Children.Add(CreateSettingsRowDivider());
 
             var liveSortTrack = new Border
@@ -1786,18 +1789,18 @@ namespace WinBins.Views
                 Padding = new Thickness(2)
             };
             var liveSortRow = new StackPanel { Orientation = Orientation.Horizontal };
-            _liveSortNewestBtn = CreateSegmentOption(null, "Newest", out _liveSortNewestText, () => SetLiveFolderSort(LiveFolderSortOrder.NewestFirst));
-            _liveSortNameBtn = CreateSegmentOption(null, "Name", out _liveSortNameText, () => SetLiveFolderSort(LiveFolderSortOrder.NameAscending));
-            _liveSortTypeBtn = CreateSegmentOption(null, "Type", out _liveSortTypeText, () => SetLiveFolderSort(LiveFolderSortOrder.TypeThenName));
+            _liveSortNewestBtn = CreateSegmentOption(null, L.T("flyoutOpt.newest"), out _liveSortNewestText, () => SetLiveFolderSort(LiveFolderSortOrder.NewestFirst));
+            _liveSortNameBtn = CreateSegmentOption(null, L.T("flyoutOpt.name"), out _liveSortNameText, () => SetLiveFolderSort(LiveFolderSortOrder.NameAscending));
+            _liveSortTypeBtn = CreateSegmentOption(null, L.T("flyoutOpt.type"), out _liveSortTypeText, () => SetLiveFolderSort(LiveFolderSortOrder.TypeThenName));
             liveSortRow.Children.Add(_liveSortNewestBtn);
             liveSortRow.Children.Add(_liveSortNameBtn);
             liveSortRow.Children.Add(_liveSortTypeBtn);
             liveSortTrack.Child = liveSortRow;
-            _liveFolderDetailsWrapper.Children.Add(CreateFlyoutSettingRow("Sort by", liveSortTrack));
+            _liveFolderDetailsWrapper.Children.Add(CreateFlyoutSettingRow(L.T("flyoutOpt.sortBy"), liveSortTrack));
 
             _liveFolderDetailsWrapper.Children.Add(CreateSettingsRowDivider());
             _liveFolderDetailsWrapper.Children.Add(CreateFlyoutSettingRow(
-                "Max items",
+                L.T("flyoutOpt.maxItems"),
                 CreateBareStepper("live items", out _liveMaxItemsValueText, () => AdjustLiveMaxItems(-4), () => AdjustLiveMaxItems(+4), valueWidth: 38)));
 
             liveFolderRows.Children.Add(_liveFolderDetailsWrapper);
@@ -1805,7 +1808,7 @@ namespace WinBins.Views
             sectionsStack.Children.Add(liveFolderCard);
 
             // ==================== SECTION 4: HEADER ELEMENTS ====================
-            sectionsStack.Children.Add(CreateDrawerSectionLabel("Flyout header"));
+            sectionsStack.Children.Add(CreateDrawerSectionLabel(L.T("flyoutOpt.headerSection")));
 
             var controlsCard = CreateDrawerGroupCard(isLast: true);
             var controlsRows = new StackPanel();
@@ -1813,33 +1816,33 @@ namespace WinBins.Views
             _showTitleToggle = FluentTheme.CreateToggleCheckBox(null, true);
             _showTitleToggle.Checked += FlyoutHeaderVisibility_Changed;
             _showTitleToggle.Unchecked += FlyoutHeaderVisibility_Changed;
-            controlsRows.Children.Add(CreateFlyoutSettingRow("Title", _showTitleToggle));
+            controlsRows.Children.Add(CreateFlyoutSettingRow(L.T("flyoutOpt.title"), _showTitleToggle));
             controlsRows.Children.Add(CreateSettingsRowDivider());
 
             _showLaunchAllToggle = FluentTheme.CreateToggleCheckBox(null, false);
             _showLaunchAllToggle.ToolTip = "Show a one-click Launch All button in the Bin flyout header to open all apps in this Bin at once";
             _showLaunchAllToggle.Checked += FlyoutHeaderVisibility_Changed;
             _showLaunchAllToggle.Unchecked += FlyoutHeaderVisibility_Changed;
-            controlsRows.Children.Add(CreateFlyoutSettingRow("Launch all button", _showLaunchAllToggle));
+            controlsRows.Children.Add(CreateFlyoutSettingRow(L.T("flyoutOpt.launchAllBtn"), _showLaunchAllToggle));
             controlsRows.Children.Add(CreateSettingsRowDivider());
 
             _showAddToggle = FluentTheme.CreateToggleCheckBox(null, true);
             _showAddToggle.Checked += FlyoutHeaderVisibility_Changed;
             _showAddToggle.Unchecked += FlyoutHeaderVisibility_Changed;
-            controlsRows.Children.Add(CreateFlyoutSettingRow("Add button", _showAddToggle));
+            controlsRows.Children.Add(CreateFlyoutSettingRow(L.T("flyoutOpt.addBtn"), _showAddToggle));
             controlsRows.Children.Add(CreateSettingsRowDivider());
 
             _showEditToggle = FluentTheme.CreateToggleCheckBox(null, true);
             _showEditToggle.Checked += FlyoutHeaderVisibility_Changed;
             _showEditToggle.Unchecked += FlyoutHeaderVisibility_Changed;
-            controlsRows.Children.Add(CreateFlyoutSettingRow("Edit button", _showEditToggle));
+            controlsRows.Children.Add(CreateFlyoutSettingRow(L.T("flyoutOpt.editBtn"), _showEditToggle));
             controlsRows.Children.Add(CreateSettingsRowDivider());
 
             _showItemLabelsToggle = FluentTheme.CreateToggleCheckBox(null, true);
             _showItemLabelsToggle.ToolTip = "Show item names below icons inside the Bin flyout. Turn off for a clean icon-only grid.";
             _showItemLabelsToggle.Checked += FlyoutHeaderVisibility_Changed;
             _showItemLabelsToggle.Unchecked += FlyoutHeaderVisibility_Changed;
-            controlsRows.Children.Add(CreateFlyoutSettingRow("Item labels", _showItemLabelsToggle));
+            controlsRows.Children.Add(CreateFlyoutSettingRow(L.T("flyoutOpt.itemLabels"), _showItemLabelsToggle));
             controlsRows.Children.Add(CreateSettingsRowDivider());
 
             _showNotificationBadgesToggle = FluentTheme.CreateToggleCheckBox(null, true);
@@ -2727,6 +2730,143 @@ namespace WinBins.Views
                 L.T("settings.iconSize.desc"),
                 iconSizeTrack));
 
+            // --- TASKBAR & FLYOUTS ---
+            panel.Children.Add(CreateSettingsSectionHeader(L.T("settings.section.taskbarFlyouts")));
+
+            _hoverToOpenToggle = FluentTheme.CreateToggleCheckBox(null, false);
+            _hoverToOpenToggle.Checked += GlobalSetting_Changed;
+            _hoverToOpenToggle.Unchecked += GlobalSetting_Changed;
+            panel.Children.Add(CreateSettingsCard(
+                "\uE8B0",
+                L.T("settings.hoverOpen.title"),
+                L.T("settings.hoverOpen.desc"),
+                _hoverToOpenToggle));
+
+            _liveWindowThumbnailsToggle = FluentTheme.CreateToggleCheckBox(null, true);
+            _liveWindowThumbnailsToggle.Checked += GlobalSetting_Changed;
+            _liveWindowThumbnailsToggle.Unchecked += GlobalSetting_Changed;
+            panel.Children.Add(CreateSettingsCard(
+                "\uE7FB",
+                L.T("settings.thumbnails.title"),
+                L.T("settings.thumbnails.desc"),
+                _liveWindowThumbnailsToggle));
+
+            _closeOnLaunchToggle = FluentTheme.CreateToggleCheckBox(null, true);
+            _closeOnLaunchToggle.Checked += GlobalSetting_Changed;
+            _closeOnLaunchToggle.Unchecked += GlobalSetting_Changed;
+            panel.Children.Add(CreateSettingsCard(
+                "\uE8A7",
+                L.T("settings.closeOnLaunch.title"),
+                L.T("settings.closeOnLaunch.desc"),
+                _closeOnLaunchToggle));
+
+            _hideRunningAppsGlobalToggle = FluentTheme.CreateToggleCheckBox(null, false);
+            _hideRunningAppsGlobalToggle.Checked += GlobalSetting_Changed;
+            _hideRunningAppsGlobalToggle.Unchecked += GlobalSetting_Changed;
+            panel.Children.Add(CreateSettingsCard(
+                "\uECAA",
+                L.T("settings.keepInBin.title"),
+                L.T("settings.keepInBin.desc"),
+                _hideRunningAppsGlobalToggle));
+
+            _showPinGuideToggle = FluentTheme.CreateToggleCheckBox(null, true);
+            _showPinGuideToggle.Checked += GlobalSetting_Changed;
+            _showPinGuideToggle.Unchecked += GlobalSetting_Changed;
+            panel.Children.Add(CreateSettingsCard(
+                "\uE718",
+                L.T("settings.pinGuide.title"),
+                L.T("settings.pinGuide.desc"),
+                _showPinGuideToggle));
+
+            // --- STASH DROP TRAY ---
+            panel.Children.Add(CreateSettingsSectionHeader(L.T("settings.section.stash")));
+
+            _stashEnabledToggle = FluentTheme.CreateToggleCheckBox(null, true);
+            _stashEnabledToggle.Checked += GlobalSetting_Changed;
+            _stashEnabledToggle.Unchecked += GlobalSetting_Changed;
+            panel.Children.Add(CreateSettingsCard(
+                "\uE8F1",
+                L.T("settings.stash.enable.title"),
+                L.T("settings.stash.enable.desc"),
+                _stashEnabledToggle));
+
+            _stashPlacementCombo = new ComboBox
+            {
+                Width = 176,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            _stashPlacementCombo.Items.Add(L.T("settings.stash.placement.left"));
+            _stashPlacementCombo.Items.Add(L.T("settings.stash.placement.tray"));
+            _stashPlacementCombo.SelectedIndex = 0;
+            _stashPlacementCombo.SelectionChanged += (_, __) => GlobalSetting_Changed(_stashPlacementCombo, new RoutedEventArgs());
+            _stashPlacementCard = CreateSettingsCard(
+                "\uE748",
+                L.T("settings.stash.placement.title"),
+                L.T("settings.stash.placement.desc"),
+                _stashPlacementCombo);
+            panel.Children.Add(_stashPlacementCard);
+
+            _stashClearOnDragToggle = FluentTheme.CreateToggleCheckBox(null, true);
+            _stashClearOnDragToggle.Checked += GlobalSetting_Changed;
+            _stashClearOnDragToggle.Unchecked += GlobalSetting_Changed;
+            _stashClearOnDragCard = CreateSettingsCard(
+                "\uE74D",
+                L.T("settings.stash.clearOnDrag.title"),
+                L.T("settings.stash.clearOnDrag.desc"),
+                _stashClearOnDragToggle);
+            panel.Children.Add(_stashClearOnDragCard);
+
+            // --- SEARCH & SHORTCUTS ---
+            panel.Children.Add(CreateSettingsSectionHeader(L.T("settings.section.searchShortcuts")));
+
+            var searchControls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var openOmniBtn = FluentTheme.CreateButton(L.T("settings.search.now"), padding: new Thickness(10, 5, 11, 5), iconGlyph: "\uE721");
+            openOmniBtn.Margin = new Thickness(0, 0, 8, 0);
+            openOmniBtn.Click += (_, __) => _onOpenSearch?.Invoke();
+            searchControls.Children.Add(openOmniBtn);
+
+            _globalSearchHotkeyLabel = new TextBlock
+            {
+                Text = "Ctrl+Alt+Space",
+                FontSize = 12,
+                Foreground = FluentTheme.TextPrimary,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            _globalSearchHotkeyBtn = FluentTheme.CreateButton("", padding: new Thickness(10, 5, 10, 5));
+            _globalSearchHotkeyBtn.Content = _globalSearchHotkeyLabel;
+            _globalSearchHotkeyBtn.ToolTip = "Click and press a global shortcut to toggle Cross-Bin Search from anywhere";
+            _globalSearchHotkeyBtn.Click += (_, __) =>
+            {
+                _isRecordingGlobalSearchHotkey = !_isRecordingGlobalSearchHotkey;
+                RefreshFullUi();
+                if (_isRecordingGlobalSearchHotkey)
+                {
+                    Focus();
+                }
+            };
+            searchControls.Children.Add(_globalSearchHotkeyBtn);
+
+            _clearGlobalSearchHotkeyBtn = FluentTheme.CreateIconButton("\uE711", "Clear global search shortcut", size: 28, iconSize: 10);
+            _clearGlobalSearchHotkeyBtn.Margin = new Thickness(6, 0, 0, 0);
+            _clearGlobalSearchHotkeyBtn.Click += (_, __) =>
+            {
+                if (_configService.Current != null)
+                {
+                    _isRecordingGlobalSearchHotkey = false;
+                    _configService.Current.GlobalSearchHotkey = string.Empty;
+                    _configService.Save(notify: false);
+                    SyncAllHotkeys();
+                    RefreshFullUi();
+                }
+            };
+            searchControls.Children.Add(_clearGlobalSearchHotkeyBtn);
+
+            panel.Children.Add(CreateSettingsCard(
+                "\uE721",
+                L.T("settings.search.title"),
+                L.T("settings.search.desc"),
+                searchControls));
+
             // --- PROFILES ---
             panel.Children.Add(CreateSettingsSectionHeader(L.T("settings.section.profiles")));
 
@@ -2785,101 +2925,8 @@ namespace WinBins.Views
             profilesCard.Child = profilesStack;
             panel.Children.Add(profilesCard);
 
-            // --- BEHAVIOR ---
-            panel.Children.Add(CreateSettingsSectionHeader(L.T("settings.section.behavior")));
-
-            var searchControls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            var openOmniBtn = FluentTheme.CreateButton(L.T("settings.search.now"), padding: new Thickness(10, 5, 11, 5), iconGlyph: "\uE721");
-            openOmniBtn.Margin = new Thickness(0, 0, 8, 0);
-            openOmniBtn.Click += (_, __) => _onOpenSearch?.Invoke();
-            searchControls.Children.Add(openOmniBtn);
-
-            _globalSearchHotkeyLabel = new TextBlock
-            {
-                Text = "Ctrl+Alt+Space",
-                FontSize = 12,
-                Foreground = FluentTheme.TextPrimary,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            _globalSearchHotkeyBtn = FluentTheme.CreateButton("", padding: new Thickness(10, 5, 10, 5));
-            _globalSearchHotkeyBtn.Content = _globalSearchHotkeyLabel;
-            _globalSearchHotkeyBtn.ToolTip = "Click and press a global shortcut to toggle Cross-Bin Search from anywhere";
-            _globalSearchHotkeyBtn.Click += (_, __) =>
-            {
-                _isRecordingGlobalSearchHotkey = !_isRecordingGlobalSearchHotkey;
-                RefreshFullUi();
-                if (_isRecordingGlobalSearchHotkey)
-                {
-                    Focus();
-                }
-            };
-            searchControls.Children.Add(_globalSearchHotkeyBtn);
-
-            _clearGlobalSearchHotkeyBtn = FluentTheme.CreateIconButton("\uE711", "Clear global search shortcut", size: 28, iconSize: 10);
-            _clearGlobalSearchHotkeyBtn.Margin = new Thickness(6, 0, 0, 0);
-            _clearGlobalSearchHotkeyBtn.Click += (_, __) =>
-            {
-                if (_configService.Current != null)
-                {
-                    _isRecordingGlobalSearchHotkey = false;
-                    _configService.Current.GlobalSearchHotkey = string.Empty;
-                    _configService.Save(notify: false);
-                    SyncAllHotkeys();
-                    RefreshFullUi();
-                }
-            };
-            searchControls.Children.Add(_clearGlobalSearchHotkeyBtn);
-
-            panel.Children.Add(CreateSettingsCard(
-                "\uE721",
-                L.T("settings.search.title"),
-                L.T("settings.search.desc"),
-                searchControls));
-
-            _hoverToOpenToggle = FluentTheme.CreateToggleCheckBox(null, false);
-            _hoverToOpenToggle.Checked += GlobalSetting_Changed;
-            _hoverToOpenToggle.Unchecked += GlobalSetting_Changed;
-            panel.Children.Add(CreateSettingsCard(
-                "\uE8B0",
-                L.T("settings.hoverOpen.title"),
-                L.T("settings.hoverOpen.desc"),
-                _hoverToOpenToggle));
-
-            _liveWindowThumbnailsToggle = FluentTheme.CreateToggleCheckBox(null, true);
-            _liveWindowThumbnailsToggle.Checked += GlobalSetting_Changed;
-            _liveWindowThumbnailsToggle.Unchecked += GlobalSetting_Changed;
-            panel.Children.Add(CreateSettingsCard(
-                "\uE7FB",
-                L.T("settings.thumbnails.title"),
-                L.T("settings.thumbnails.desc"),
-                _liveWindowThumbnailsToggle));
-
-            _closeOnLaunchToggle = FluentTheme.CreateToggleCheckBox(null, true);
-            _closeOnLaunchToggle.Checked += GlobalSetting_Changed;
-            _closeOnLaunchToggle.Unchecked += GlobalSetting_Changed;
-            panel.Children.Add(CreateSettingsCard(
-                "\uE8A7",
-                L.T("settings.closeOnLaunch.title"),
-                L.T("settings.closeOnLaunch.desc"),
-                _closeOnLaunchToggle));
-
-            _hideRunningAppsGlobalToggle = FluentTheme.CreateToggleCheckBox(null, false);
-            _hideRunningAppsGlobalToggle.Checked += GlobalSetting_Changed;
-            _hideRunningAppsGlobalToggle.Unchecked += GlobalSetting_Changed;
-            panel.Children.Add(CreateSettingsCard(
-                "\uECAA",
-                L.T("settings.keepInBin.title"),
-                L.T("settings.keepInBin.desc"),
-                _hideRunningAppsGlobalToggle));
-
-            _minimizeToTrayToggle = FluentTheme.CreateToggleCheckBox(null, true);
-            _minimizeToTrayToggle.Checked += GlobalSetting_Changed;
-            _minimizeToTrayToggle.Unchecked += GlobalSetting_Changed;
-            panel.Children.Add(CreateSettingsCard(
-                "\uE75B",
-                L.T("settings.minimizeToTray.title"),
-                L.T("settings.minimizeToTray.desc"),
-                _minimizeToTrayToggle));
+            // --- SYSTEM & INTEGRATION ---
+            panel.Children.Add(CreateSettingsSectionHeader(L.T("settings.section.system")));
 
             _startupToggle = FluentTheme.CreateToggleCheckBox(null, false);
             _startupToggle.Checked += GlobalSetting_Changed;
@@ -2890,6 +2937,15 @@ namespace WinBins.Views
                 L.T("settings.startup.desc"),
                 _startupToggle));
 
+            _minimizeToTrayToggle = FluentTheme.CreateToggleCheckBox(null, true);
+            _minimizeToTrayToggle.Checked += GlobalSetting_Changed;
+            _minimizeToTrayToggle.Unchecked += GlobalSetting_Changed;
+            panel.Children.Add(CreateSettingsCard(
+                "\uE75B",
+                L.T("settings.minimizeToTray.title"),
+                L.T("settings.minimizeToTray.desc"),
+                _minimizeToTrayToggle));
+
             _explorerContextMenuToggle = FluentTheme.CreateToggleCheckBox(null, false);
             _explorerContextMenuToggle.Checked += GlobalSetting_Changed;
             _explorerContextMenuToggle.Unchecked += GlobalSetting_Changed;
@@ -2898,48 +2954,6 @@ namespace WinBins.Views
                 L.T("settings.explorerMenu.title"),
                 L.T("settings.explorerMenu.desc"),
                 _explorerContextMenuToggle));
-
-            _stashEnabledToggle = FluentTheme.CreateToggleCheckBox(null, true);
-            _stashEnabledToggle.Checked += GlobalSetting_Changed;
-            _stashEnabledToggle.Unchecked += GlobalSetting_Changed;
-            panel.Children.Add(CreateSettingsCard(
-                "\uE8F1",
-                L.T("settings.stash.enable.title"),
-                L.T("settings.stash.enable.desc"),
-                _stashEnabledToggle));
-
-            _stashPlacementCombo = new ComboBox
-            {
-                Width = 176,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            _stashPlacementCombo.Items.Add(L.T("settings.stash.placement.left"));
-            _stashPlacementCombo.Items.Add(L.T("settings.stash.placement.tray"));
-            _stashPlacementCombo.SelectedIndex = 0;
-            _stashPlacementCombo.SelectionChanged += (_, __) => GlobalSetting_Changed(_stashPlacementCombo, new RoutedEventArgs());
-            panel.Children.Add(CreateSettingsCard(
-                "\uE748",
-                L.T("settings.stash.placement.title"),
-                L.T("settings.stash.placement.desc"),
-                _stashPlacementCombo));
-
-            _stashClearOnDragToggle = FluentTheme.CreateToggleCheckBox(null, true);
-            _stashClearOnDragToggle.Checked += GlobalSetting_Changed;
-            _stashClearOnDragToggle.Unchecked += GlobalSetting_Changed;
-            panel.Children.Add(CreateSettingsCard(
-                "\uE74D",
-                L.T("settings.stash.clearOnDrag.title"),
-                L.T("settings.stash.clearOnDrag.desc"),
-                _stashClearOnDragToggle));
-
-            _showPinGuideToggle = FluentTheme.CreateToggleCheckBox(null, true);
-            _showPinGuideToggle.Checked += GlobalSetting_Changed;
-            _showPinGuideToggle.Unchecked += GlobalSetting_Changed;
-            panel.Children.Add(CreateSettingsCard(
-                "\uE718",
-                L.T("settings.pinGuide.title"),
-                L.T("settings.pinGuide.desc"),
-                _showPinGuideToggle));
 
             // --- BACKUP & SYNC ---
             panel.Children.Add(CreateSettingsSectionHeader(L.T("settings.section.backupSync")));
@@ -3128,6 +3142,20 @@ namespace WinBins.Views
 
             card.Child = grid;
             return card;
+        }
+
+        private void UpdateStashDependentControlsEnabled(bool stashEnabled)
+        {
+            if (_stashPlacementCard != null)
+            {
+                _stashPlacementCard.IsEnabled = stashEnabled;
+                _stashPlacementCard.Opacity = stashEnabled ? 1.0 : 0.45;
+            }
+            if (_stashClearOnDragCard != null)
+            {
+                _stashClearOnDragCard.IsEnabled = stashEnabled;
+                _stashClearOnDragCard.Opacity = stashEnabled ? 1.0 : 0.45;
+            }
         }
 
         private Border CreateFooterNavRow(
@@ -3415,9 +3443,20 @@ namespace WinBins.Views
             {
                 new ReleaseNotesEntry
                 {
+                    Version = "v1.8.2",
+                    Headline = "Complete Dialog Localization & Reorganized Settings",
+                    IsLatest = true,
+                    Highlights = new[]
+                    {
+                        "Completed 9-language localization across Bin Flyout options, About, Add/Edit URL, Quick Text Snippet, and Item Properties dialogs.",
+                        "Reorganized Settings into clearer grouped sections (Appearance, Taskbar & Flyouts, Stash Drop Tray, Search & Shortcuts, Bin Profiles, System & Integration)."
+                    }
+                },
+                new ReleaseNotesEntry
+                {
                     Version = "v1.8.1",
                     Headline = "Shelf Context Menu & Click-Outside Fix",
-                    IsLatest = true,
+                    IsLatest = false,
                     Highlights = new[]
                     {
                         "Fixed an issue where interacting with a Shelf item's context menu or invoking 'Show more options' could prematurely dismiss the Shelf cascade."
@@ -3939,9 +3978,9 @@ namespace WinBins.Views
                 CornerRadius = new CornerRadius(6)
             };
             var detailsStack = new StackPanel();
-            detailsStack.Children.Add(CreateAboutDetailRow("Author", "Piyush Agade", showTopDivider: false));
+            detailsStack.Children.Add(CreateAboutDetailRow(L.T("about.author"), "Piyush Agade", showTopDivider: false));
             detailsStack.Children.Add(CreateAboutWebsiteRow());
-            detailsStack.Children.Add(CreateAboutDetailRow("Architecture", "Windows 11 x64  •  WPF & Win32 Shell / DWM Interop", showTopDivider: true));
+            detailsStack.Children.Add(CreateAboutDetailRow(L.T("about.architecture"), "Windows 11 x64  •  WPF & Win32 Shell / DWM Interop", showTopDivider: true));
             detailsStack.Children.Add(CreateAboutDataFolderRow());
             detailsCard.Child = detailsStack;
             panel.Children.Add(detailsCard);
@@ -3966,7 +4005,7 @@ namespace WinBins.Views
 
             var lbl = new TextBlock
             {
-                Text = "Website",
+                Text = L.T("about.website"),
                 FontSize = 13,
                 Foreground = FluentTheme.TextMuted,
                 VerticalAlignment = VerticalAlignment.Center
@@ -3988,7 +4027,7 @@ namespace WinBins.Views
             Grid.SetColumn(urlText, 1);
             grid.Children.Add(urlText);
 
-            var openSiteBtn = FluentTheme.CreateButton("Open website", padding: new Thickness(10, 5, 11, 5), iconGlyph: "\uE8A7");
+            var openSiteBtn = FluentTheme.CreateButton(L.T("about.openWebsite"), padding: new Thickness(10, 5, 11, 5), iconGlyph: "\uE8A7");
             openSiteBtn.Click += (_, __) => OpenExternalUrl(BackupSyncService.WebsiteUrl);
             Grid.SetColumn(openSiteBtn, 2);
             grid.Children.Add(openSiteBtn);
@@ -4054,7 +4093,7 @@ namespace WinBins.Views
 
             var lbl = new TextBlock
             {
-                Text = "Configuration folder",
+                Text = L.T("about.configFolder"),
                 FontSize = 13,
                 Foreground = FluentTheme.TextMuted,
                 VerticalAlignment = VerticalAlignment.Center
@@ -4074,7 +4113,7 @@ namespace WinBins.Views
             Grid.SetColumn(_aboutDataFolderPathText, 1);
             grid.Children.Add(_aboutDataFolderPathText);
 
-            var openFolderBtn = FluentTheme.CreateButton("Open folder", padding: new Thickness(10, 5, 11, 5), iconGlyph: "\uE8B7");
+            var openFolderBtn = FluentTheme.CreateButton(L.T("about.openFolder"), padding: new Thickness(10, 5, 11, 5), iconGlyph: "\uE8B7");
             openFolderBtn.Click += (_, __) =>
             {
                 try
@@ -4617,13 +4656,13 @@ namespace WinBins.Views
                 bool hasHotkey = !string.IsNullOrWhiteSpace(_selectedBin.Hotkey);
                 if (_isRecordingHotkey)
                 {
-                    _hotkeyRecordLabel.Text = "Press keys...";
+                    _hotkeyRecordLabel.Text = L.T("common.pressKeys");
                     _hotkeyRecordLabel.Foreground = FluentTheme.AccentBrush;
                     _hotkeyRecordBtn.BorderBrush = FluentTheme.AccentBrush;
                 }
                 else
                 {
-                    _hotkeyRecordLabel.Text = hasHotkey ? _selectedBin.Hotkey : "Set shortcut...";
+                    _hotkeyRecordLabel.Text = hasHotkey ? _selectedBin.Hotkey : L.T("shelf.trigger.hotkey.set");
                     _hotkeyRecordLabel.Foreground = hasHotkey ? FluentTheme.TextPrimary : FluentTheme.TextSecondary;
                     _hotkeyRecordBtn.BorderBrush = FluentTheme.SurfaceStroke;
                 }
@@ -5713,8 +5752,8 @@ namespace WinBins.Views
                 return;
 
             var nameDlg = new RenameDialogWindow(
-                "Add Quick Text Snippet",
-                "Step 1 of 2: Enter a short tile label (e.g. Email Signature, Git Push):",
+                L.T("dialog.snippet.title"),
+                L.T("dialog.snippet.step1"),
                 "")
             {
                 Owner = this
@@ -5723,8 +5762,8 @@ namespace WinBins.Views
                 return;
 
             var textDlg = new RenameDialogWindow(
-                "Snippet Content",
-                $"Step 2 of 2: Enter text to copy when clicking \"{nameDlg.ResultText}\":",
+                L.T("dialog.snippet.step2Title"),
+                L.T("dialog.snippet.step2", nameDlg.ResultText),
                 "")
             {
                 Owner = this
@@ -7158,6 +7197,7 @@ namespace WinBins.Views
             if (_stashEnabledToggle != null)
             {
                 _configService.Current.StashEnabled = _stashEnabledToggle.IsChecked == true;
+                UpdateStashDependentControlsEnabled(_configService.Current.StashEnabled);
             }
             if (_stashPlacementCombo != null && _stashPlacementCombo.SelectedIndex >= 0 && _stashPlacementCombo.SelectedIndex <= 1)
             {

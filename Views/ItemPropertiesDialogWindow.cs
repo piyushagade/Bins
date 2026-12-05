@@ -51,7 +51,7 @@ namespace WinBins.Views
             bool isWeb = item.Kind == BinItemKind.WebUrl || BinItem.IsWebUrl(item.TargetPath);
             bool isPackaged = item.Kind == BinItemKind.PackagedApp || BinItem.IsPackagedApp(item.TargetPath);
 
-            Title = isAddMode ? L.T("dialog.addCustom.title") : $"Properties — {item.Name}";
+            Title = isAddMode ? L.T("dialog.addCustom.title") : L.T("dialog.prop.title", item.Name);
             Width = 540;
             SizeToContent = SizeToContent.Height;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -90,12 +90,12 @@ namespace WinBins.Views
             var root = new StackPanel();
 
             // 1. Display Name
-            root.Children.Add(CreateFieldLabel("Display name", topMargin: 0));
-            _nameBox = FluentTheme.CreateTextBox(item.Name ?? string.Empty, "Item display name");
+            root.Children.Add(CreateFieldLabel(L.T("dialog.prop.displayName"), topMargin: 0));
+            _nameBox = FluentTheme.CreateTextBox(item.Name ?? string.Empty, L.T("dialog.prop.displayName"));
             root.Children.Add(_nameBox);
 
             // 2. Target Path (editable for apps/files/folders/urls, read-only badge for system/packaged)
-            root.Children.Add(CreateFieldLabel(isWeb ? "Website URL" : "Target path"));
+            root.Children.Add(CreateFieldLabel(isWeb ? L.T("dialog.url.urlLabel") : L.T("dialog.prop.targetPath")));
             var targetGrid = new Grid();
             targetGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             targetGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -111,7 +111,7 @@ namespace WinBins.Views
 
             if (!isSystem && !isWeb && !isPackaged)
             {
-                var browseBtn = FluentTheme.CreateButton("Browse...", padding: new Thickness(10, 6, 10, 6));
+                var browseBtn = FluentTheme.CreateButton(L.T("dialog.prop.browse"), padding: new Thickness(10, 6, 10, 6));
                 browseBtn.Margin = new Thickness(8, 0, 0, 0);
                 browseBtn.Click += BrowseTarget_Click;
                 Grid.SetColumn(browseBtn, 1);
@@ -122,14 +122,14 @@ namespace WinBins.Views
             // 3. Command-line arguments / PowerShell command
             if (!isWeb && !isPackaged && (!isSystem || isPowerShellSys))
             {
-                root.Children.Add(CreateFieldLabel(isPowerShellSys ? "PowerShell command" : "Command-line arguments (optional)"));
+                root.Children.Add(CreateFieldLabel(isPowerShellSys ? L.T("dialog.prop.psCommand") : L.T("dialog.prop.args")));
                 _argsBox = FluentTheme.CreateTextBox(
                     item.Arguments ?? string.Empty,
                     isPowerShellSys ? "e.g. Get-Process | Out-GridView" : "e.g. --profile \"Work\"");
                 root.Children.Add(_argsBox);
 
                 // 4. Working directory
-                root.Children.Add(CreateFieldLabel("Start in directory (optional)"));
+                root.Children.Add(CreateFieldLabel(L.T("dialog.prop.workDir")));
                 var wdGrid = new Grid();
                 wdGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 wdGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -138,7 +138,7 @@ namespace WinBins.Views
                 Grid.SetColumn(_workDirBox, 0);
                 wdGrid.Children.Add(_workDirBox);
 
-                var wdBrowseBtn = FluentTheme.CreateButton("Folder...", padding: new Thickness(10, 6, 10, 6));
+                var wdBrowseBtn = FluentTheme.CreateButton(L.T("bin.addMenu.folder"), padding: new Thickness(10, 6, 10, 6));
                 wdBrowseBtn.Margin = new Thickness(8, 0, 0, 0);
                 wdBrowseBtn.Click += BrowseWorkDir_Click;
                 Grid.SetColumn(wdBrowseBtn, 1);
@@ -148,7 +148,7 @@ namespace WinBins.Views
             }
 
             // 5. Category / Section Tab
-            root.Children.Add(CreateFieldLabel("Category / Tab inside Bin (optional)"));
+            root.Children.Add(CreateFieldLabel(L.T("dialog.prop.category")));
             _sectionBox = FluentTheme.CreateTextBox(item.Section ?? string.Empty, "e.g. IDEs, Browsers, Docs (leave blank for default)");
             root.Children.Add(_sectionBox);
 
@@ -197,24 +197,24 @@ namespace WinBins.Views
                     Padding = new Thickness(2)
                 };
                 var segRow = new StackPanel { Orientation = Orientation.Horizontal };
-                _winNormalBtn = CreateSegOption("Normal", out _winNormalTxt, () => SetWindowStyleOption(BinWindowStyle.Normal));
-                _winMaxBtn = CreateSegOption("Maximized", out _winMaxTxt, () => SetWindowStyleOption(BinWindowStyle.Maximized));
-                _winMinBtn = CreateSegOption("Minimized", out _winMinTxt, () => SetWindowStyleOption(BinWindowStyle.Minimized));
+                _winNormalBtn = CreateSegOption(L.T("dialog.prop.winNormal"), out _winNormalTxt, () => SetWindowStyleOption(BinWindowStyle.Normal));
+                _winMaxBtn = CreateSegOption(L.T("dialog.prop.winMax"), out _winMaxTxt, () => SetWindowStyleOption(BinWindowStyle.Maximized));
+                _winMinBtn = CreateSegOption(L.T("dialog.prop.winMin"), out _winMinTxt, () => SetWindowStyleOption(BinWindowStyle.Minimized));
                 segRow.Children.Add(_winNormalBtn);
                 segRow.Children.Add(_winMaxBtn);
                 segRow.Children.Add(_winMinBtn);
                 segTrack.Child = segRow;
 
-                optionsStack.Children.Add(CreateOptionRow("Run window", segTrack, showBottomBorder: true));
+                optionsStack.Children.Add(CreateOptionRow(L.T("dialog.prop.runWindow"), segTrack, showBottomBorder: true));
 
                 // Always Run as Admin row
                 _adminToggle = FluentTheme.CreateToggleCheckBox(null, item.RunAsAdmin);
-                optionsStack.Children.Add(CreateOptionRow("Always run as administrator", _adminToggle, showBottomBorder: true));
+                optionsStack.Children.Add(CreateOptionRow(L.T("dialog.prop.alwaysAdmin"), _adminToggle, showBottomBorder: true));
             }
 
             // Include in Open All Workspace row
             _openAllToggle = FluentTheme.CreateToggleCheckBox(null, item.IncludeInOpenAll);
-            optionsStack.Children.Add(CreateOptionRow("Include in \"Open all\" workspace", _openAllToggle, showBottomBorder: true));
+            optionsStack.Children.Add(CreateOptionRow(L.T("dialog.prop.includeOpenAll"), _openAllToggle, showBottomBorder: true));
 
             // Launch delay stepper row
             var delayStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -235,7 +235,7 @@ namespace WinBins.Views
             delayStack.Children.Add(_delayValueText);
             delayStack.Children.Add(plusBtn);
 
-            optionsStack.Children.Add(CreateOptionRow("Workspace launch delay", delayStack, showBottomBorder: false));
+            optionsStack.Children.Add(CreateOptionRow(L.T("dialog.prop.launchDelay"), delayStack, showBottomBorder: false));
             optionsCard.Child = optionsStack;
             root.Children.Add(optionsCard);
 
