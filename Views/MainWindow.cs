@@ -3415,9 +3415,19 @@ namespace WinBins.Views
             {
                 new ReleaseNotesEntry
                 {
+                    Version = "v1.8.1",
+                    Headline = "Shelf Context Menu & Click-Outside Fix",
+                    IsLatest = true,
+                    Highlights = new[]
+                    {
+                        "Fixed an issue where interacting with a Shelf item's context menu or invoking 'Show more options' could prematurely dismiss the Shelf cascade."
+                    }
+                },
+                new ReleaseNotesEntry
+                {
                     Version = "v1.8.0",
                     Headline = "Taskbar Stash — Drag & Drop File Holding Shelf",
-                    IsLatest = true,
+                    IsLatest = false,
                     Highlights = new[]
                     {
                         "Introduced Stash — a built-in taskbar dropzone widget (placed on the Left or Next to System Tray) for temporarily holding files, folders, and pasted screenshots (Ctrl+V).",

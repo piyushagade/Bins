@@ -52,7 +52,8 @@ namespace WinBins.Views
         private int _selectedIndex = -1;
         private bool _isClosingCascade;
         private bool _isDraggingOut;
-        private bool _isShowingContextMenu;
+        private int _contextMenuDepth;
+        private bool _isShowingContextMenu => _contextMenuDepth > 0;
 
         public bool IsSubmenu => _parentShelf != null;
 
@@ -1197,81 +1198,118 @@ namespace WinBins.Views
                 e.Handled = true;
                 _hoverSubmenuTimer.Stop();
 
-                var menu = FluentTheme.CreateDarkContextMenu();
-                bool openingShellMenu = false;
                 bool extended = (Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift;
+                _contextMenuDepth++;
 
-                menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.open"), () =>
+                Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
                 {
-                    LaunchAndMaybeClose(entry.Item);
-                }, iconGlyph: "\uE8A7"));
-
-                if (TryResolveLocalFileSystemPath(entry.Item, out string targetExpanded))
-                {
-                    bool isFolderTarget = entry.Item.Kind == BinItemKind.Folder || Directory.Exists(targetExpanded);
-                    if (!isFolderTarget)
+                    if (!IsVisible)
                     {
-                        menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.runAsAdmin"), () =>
-                        {
-                            CloseEntireCascade();
-                            LauncherService.LaunchItem(entry.Item, runAsAdmin: true);
-                        }, iconGlyph: "\uE7EF"));
+                        _contextMenuDepth = Math.Max(0, _contextMenuDepth - 1);
+                        return;
                     }
 
-                    menu.Items.Add(FluentTheme.CreateMenuSeparator());
+                    var menu = FluentTheme.CreateDarkContextMenu();
+                    bool openingShellMenu = false;
 
-                    if (!isFolderTarget)
+                    menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.open"), () =>
                     {
-                        menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.openFileLocation"), () =>
-                        {
-                            CloseEntireCascade();
-                            LauncherService.OpenItemLocation(entry.Item);
-                        }, iconGlyph: "\uE8B7"));
-                    }
+                        LaunchAndMaybeClose(entry.Item);
+                    }, iconGlyph: "\uE8A7"));
 
-                    menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.showMoreOptions"), () =>
+                    if (TryResolveLocalFileSystemPath(entry.Item, out string targetExpanded))
                     {
-                        openingShellMenu = true;
-                        _isShowingContextMenu = true;
-                        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+                        bool isFolderTarget = entry.Item.Kind == BinItemKind.Folder || Directory.Exists(targetExpanded);
+                        if (!isFolderTarget)
                         {
-                            try
+                            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.runAsAdmin"), () =>
                             {
-                                if (!IsVisible) return;
-                                Activate();
-                                ShellContextMenu.ShowAtCursor(this, targetExpanded, extended);
-                            }
-                            finally
+                                CloseEntireCascade();
+                                LauncherService.LaunchItem(entry.Item, runAsAdmin: true);
+                            }, iconGlyph: "\uE7EF"));
+                        }
+
+                        menu.Items.Add(FluentTheme.CreateMenuSeparator());
+
+                        if (!isFolderTarget)
+                        {
+                            menu.Items.Add(FluentTheme.CreateMenuItem(L.T("menu.openFileLocation"), () =>
                             {
-                                _isShowingContextMenu = false;
-                                if ((_configService?.Current?.ShelfCloseOnClickOutside ?? true) && !IsAnyWindowInCascadeActive())
+                                CloseEntireCascade();
+                                LauncherService.OpenItemLocation(entry.Item);
+                            }, iconGlyph: "\uE8B7"));
+                        }
+
+                        var showMoreItem = FluentTheme.CreateMenuItem(L.T("menu.showMoreOptions"), () =>
+                        {
+                            if (openingShellMenu) return;
+                            openingShellMenu = true;
+                            _contextMenuDepth++;
+                            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+                            {
+                                try
                                 {
-                                    CloseEntireCascade();
+                                    if (!IsVisible) return;
+                                    Activate();
+                                    ShellContextMenu.ShowAtCursor(this, targetExpanded, extended);
                                 }
+                                finally
+                                {
+                                    _contextMenuDepth = Math.Max(0, _contextMenuDepth - 1);
+                                    if ((_configService?.Current?.ShelfCloseOnClickOutside ?? true) && !IsAnyWindowInCascadeActive())
+                                    {
+                                        CloseEntireCascade();
+                                    }
+                                }
+                            }));
+                        }, iconGlyph: "\uE712");
+                        showMoreItem.PreviewMouseLeftButtonDown += (_, pe) =>
+                        {
+                            if (openingShellMenu) return;
+                            openingShellMenu = true;
+                            _contextMenuDepth++;
+                            pe.Handled = true;
+                            menu.IsOpen = false;
+                            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+                            {
+                                try
+                                {
+                                    if (!IsVisible) return;
+                                    Activate();
+                                    ShellContextMenu.ShowAtCursor(this, targetExpanded, extended);
+                                }
+                                finally
+                                {
+                                    _contextMenuDepth = Math.Max(0, _contextMenuDepth - 1);
+                                    if ((_configService?.Current?.ShelfCloseOnClickOutside ?? true) && !IsAnyWindowInCascadeActive())
+                                    {
+                                        CloseEntireCascade();
+                                    }
+                                }
+                            }));
+                        };
+                        menu.Items.Add(showMoreItem);
+                    }
+
+                    menu.Closed += (_, __) =>
+                    {
+                        // Defer at ContextIdle so Background ShowAtCursor runs first when openingShellMenu is true
+                        Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(() =>
+                        {
+                            _contextMenuDepth = Math.Max(0, _contextMenuDepth - 1);
+                            if (openingShellMenu)
+                                return;
+
+                            if ((_configService?.Current?.ShelfCloseOnClickOutside ?? true) && !IsAnyWindowInCascadeActive())
+                            {
+                                CloseEntireCascade();
                             }
                         }));
-                    }, iconGlyph: "\uE712"));
-                }
+                    };
 
-                menu.Closed += (_, __) =>
-                {
-                    // Defer so MenuItem.Click (which sets openingShellMenu = true) runs before we check focus
-                    Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
-                    {
-                        if (openingShellMenu)
-                            return;
-
-                        _isShowingContextMenu = false;
-                        if ((_configService?.Current?.ShelfCloseOnClickOutside ?? true) && !IsAnyWindowInCascadeActive())
-                        {
-                            CloseEntireCascade();
-                        }
-                    }));
-                };
-
-                _isShowingContextMenu = true;
-                menu.PlacementTarget = entry.RowBorder;
-                menu.IsOpen = true;
+                    menu.PlacementTarget = entry.RowBorder;
+                    menu.IsOpen = true;
+                }));
             };
         }
 
@@ -1690,6 +1728,27 @@ namespace WinBins.Views
             while (current != null)
             {
                 if (current.IsActive || current._isDraggingOut || current._isShowingContextMenu)
+                    return true;
+                current = current._activeChild;
+            }
+
+            return false;
+        }
+
+        public bool IsContextMenuOrDragActive => IsAnyWindowInCascadeShowingContextMenu() || IsAnyWindowInCascadeDragging();
+
+        private bool IsAnyWindowInCascadeDragging()
+        {
+            ShelfWindow root = this;
+            while (root._parentShelf != null)
+            {
+                root = root._parentShelf;
+            }
+
+            var current = root;
+            while (current != null)
+            {
+                if (current._isDraggingOut)
                     return true;
                 current = current._activeChild;
             }

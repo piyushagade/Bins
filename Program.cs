@@ -407,7 +407,8 @@ namespace WinBins
             _shelfTriggerManager.ClickedOutsideShelf += () =>
             {
                 if ((_configService.Current?.ShelfCloseOnClickOutside ?? true) &&
-                    _shelfWindow != null && _shelfWindow.IsVisible)
+                    _shelfWindow != null && _shelfWindow.IsVisible &&
+                    !_shelfWindow.IsContextMenuOrDragActive)
                 {
                     _shelfWindow.CloseEntireCascade();
                     _shelfWindow = null;
