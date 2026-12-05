@@ -388,5 +388,13 @@
   "dialog.prop.winMin": "最小化",
   "dialog.prop.alwaysAdmin": "始终以管理员身份运行",
   "dialog.prop.includeOpenAll": "包含在“全部打开”工作区中",
-  "dialog.prop.launchDelay": "启动延迟"
+  "dialog.prop.launchDelay": "启动延迟",
+  "common.none": "无",
+  "common.change": "更改...",
+  "picker.taskbar.runningOnTaskbar": "正在任务栏运行",
+  "picker.taskbar.openFolderOnTaskbar": "任务栏打开的文件夹 • {0}",
+  "dialog.prop.workDirPlaceholder": "默认为目标文件夹",
+  "dialog.prop.categoryPlaceholder": "例如 IDEs、浏览器、文档（留空为默认）",
+  "dialog.deleteBin.title": "删除“{0}”？",
+  "dialog.deleteBin.message": "这将从 Bins 中移除该 Bin。磁盘上的应用、文件夹和快捷方式不会受到影响。"
 }

@@ -2,7 +2,7 @@
 # Replace InstallerUrl and InstallerSha256 with the published GitHub Release asset before submitting to microsoft/winget-pkgs.
 
 PackageIdentifier: PiyushAgade.Bins
-PackageVersion: 1.8.2
+PackageVersion: 1.8.3
 PackageLocale: en-US
 Publisher: Piyush Agade
 PublisherUrl: https://app.piyushagade.xyz/bins
@@ -22,8 +22,8 @@ Installers:
   - Architecture: x64
     Scope: user
     InstallerType: inno
-    InstallerUrl: https://github.com/piyushagade/Bins/releases/download/v1.8.2/Bins-Setup-1.8.2-x64.exe
-    InstallerSha256: 24895D2A20758A1F3748693A9905D018C4DC1D2F3DCFBCC7AF9BB2F286CABC3F
+    InstallerUrl: https://github.com/piyushagade/Bins/releases/download/v1.8.3/Bins-Setup-1.8.3-x64.exe
+    InstallerSha256: DBE0DDDBB1727F509A447646899499F385D4507027E663A96210439DE9F95289
     InstallerSwitches:
       Silent: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
       SilentWithProgress: /SILENT /SUPPRESSMSGBOXES /NORESTART

@@ -384,5 +384,13 @@
   "dialog.prop.winMin": "Zminimalizowane",
   "dialog.prop.alwaysAdmin": "Zawsze uruchamiaj jako administrator",
   "dialog.prop.includeOpenAll": "Uwzględnij w „Otwórz wszystko”",
-  "dialog.prop.launchDelay": "Opóźnienie uruchamiania"
+  "dialog.prop.launchDelay": "Opóźnienie uruchamiania",
+  "common.none": "Brak",
+  "common.change": "Zmień...",
+  "picker.taskbar.runningOnTaskbar": "Uruchomione na pasku zadań",
+  "picker.taskbar.openFolderOnTaskbar": "Otwarty folder na pasku zadań • {0}",
+  "dialog.prop.workDirPlaceholder": "Domyślnie folder docelowy",
+  "dialog.prop.categoryPlaceholder": "np. IDE, Przeglądarki, Dokumenty (zostaw puste dla domyślnej)",
+  "dialog.deleteBin.title": "Usunąć „{0}”?",
+  "dialog.deleteBin.message": "Spowoduje to usunięcie Bina z programu Bins. Twoje aplikacje, foldery i skróty na dysku pozostaną nienaruszone."
 }

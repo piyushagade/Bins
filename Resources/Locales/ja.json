@@ -388,5 +388,13 @@
   "dialog.prop.winMin": "最小化",
   "dialog.prop.alwaysAdmin": "常に管理者として実行",
   "dialog.prop.includeOpenAll": "「すべて開く」ワークスペースに含める",
-  "dialog.prop.launchDelay": "起動遅延"
+  "dialog.prop.launchDelay": "起動遅延",
+  "common.none": "なし",
+  "common.change": "変更...",
+  "picker.taskbar.runningOnTaskbar": "タスクバーで実行中",
+  "picker.taskbar.openFolderOnTaskbar": "タスクバーで開いているフォルダー • {0}",
+  "dialog.prop.workDirPlaceholder": "既定では対象フォルダー",
+  "dialog.prop.categoryPlaceholder": "例: IDE, ブラウザー, ドキュメント (空欄で既定)",
+  "dialog.deleteBin.title": "「{0}」を削除しますか？",
+  "dialog.deleteBin.message": "Bins からこの Bin が削除されます。ディスク上のアプリ、フォルダー、ショートカットには影響しません。"
 }

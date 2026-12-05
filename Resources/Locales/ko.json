@@ -388,5 +388,13 @@
   "dialog.prop.winMin": "최소화",
   "dialog.prop.alwaysAdmin": "항상 관리자 권한으로 실행",
   "dialog.prop.includeOpenAll": "\"모두 열기\" 작업 공간에 포함",
-  "dialog.prop.launchDelay": "실행 지연"
+  "dialog.prop.launchDelay": "실행 지연",
+  "common.none": "없음",
+  "common.change": "변경...",
+  "picker.taskbar.runningOnTaskbar": "작업 표시줄에서 실행 중",
+  "picker.taskbar.openFolderOnTaskbar": "작업 표시줄에 열린 폴더 • {0}",
+  "dialog.prop.workDirPlaceholder": "기본값은 대상 폴더",
+  "dialog.prop.categoryPlaceholder": "예: IDE, 브라우저, 문서 (기본값은 비워 둠)",
+  "dialog.deleteBin.title": "\"{0}\"을(를) 삭제할까요?",
+  "dialog.deleteBin.message": "Bins에서 이 Bin이 제거됩니다. 디스크의 앱, 폴더 및 바로 가기에는 영향을 주지 않습니다."
 }

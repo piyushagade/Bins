@@ -388,5 +388,13 @@
   "dialog.prop.winMin": "न्यूनतम",
   "dialog.prop.alwaysAdmin": "हमेशा व्यवस्थापक के रूप में चलाएँ",
   "dialog.prop.includeOpenAll": "\"सभी खोलें\" वर्कस्पेस में शामिल करें",
-  "dialog.prop.launchDelay": "वर्कस्पेस लॉन्च विलंब"
+  "dialog.prop.launchDelay": "वर्कस्पेस लॉन्च विलंब",
+  "common.none": "कोई नहीं",
+  "common.change": "बदलें...",
+  "picker.taskbar.runningOnTaskbar": "टास्कबार पर चल रहा है",
+  "picker.taskbar.openFolderOnTaskbar": "टास्कबार पर खुला फ़ोल्डर • {0}",
+  "dialog.prop.workDirPlaceholder": "डिफ़ॉल्ट रूप से लक्ष्य फ़ोल्डर",
+  "dialog.prop.categoryPlaceholder": "जैसे IDEs, Browsers, Docs (डिफ़ॉल्ट के लिए खाली छोड़ें)",
+  "dialog.deleteBin.title": "\"{0}\" को हटाएँ?",
+  "dialog.deleteBin.message": "यह बिन को Bins से हटा देगा। डिस्क पर आपके ऐप्स, फ़ोल्डर और शॉर्टकट प्रभावित नहीं होंगे।"
 }

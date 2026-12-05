@@ -3443,9 +3443,19 @@ namespace WinBins.Views
             {
                 new ReleaseNotesEntry
                 {
+                    Version = "v1.8.3",
+                    Headline = "Localization & Dialog Polish",
+                    IsLatest = true,
+                    Highlights = new[]
+                    {
+                        "Localized remaining dialog placeholders, Delete Bin confirmation prompts, and Taskbar picker labels across all 9 languages, with Fluent theme and launcher refinements."
+                    }
+                },
+                new ReleaseNotesEntry
+                {
                     Version = "v1.8.2",
                     Headline = "Complete Dialog Localization & Reorganized Settings",
-                    IsLatest = true,
+                    IsLatest = false,
                     Highlights = new[]
                     {
                         "Completed 9-language localization across Bin Flyout options, About, Add/Edit URL, Quick Text Snippet, and Item Properties dialogs.",
@@ -4715,7 +4725,7 @@ namespace WinBins.Views
                 }
                 else
                 {
-                    _liveFolderBtnLabel.Text = "Set folder...";
+                    _liveFolderBtnLabel.Text = L.T("flyoutOpt.setFolder");
                     _liveFolderBtnLabel.Foreground = FluentTheme.TextSecondary;
                     _liveFolderBtn.ToolTip = "Dynamically mirror files and subfolders from a live folder (e.g. Downloads or Desktop) inside this Bin";
                     _clearLiveFolderBtn.Visibility = Visibility.Collapsed;
@@ -4737,7 +4747,7 @@ namespace WinBins.Views
                 _flyoutIconPreviewImg.Source = _iconService.GetPathImageSource(_selectedBin.FlyoutIconPath, _selectedBin.FlyoutIconIndex);
                 _flyoutIconPreviewImg.Visibility = Visibility.Visible;
                 _flyoutIconPlaceholderGlyph.Visibility = Visibility.Collapsed;
-                _flyoutIconBtnLabel.Text = "Change...";
+                _flyoutIconBtnLabel.Text = L.T("common.change");
                 _clearFlyoutIconBtn.Visibility = Visibility.Visible;
             }
             else
@@ -4745,7 +4755,7 @@ namespace WinBins.Views
                 _flyoutIconPreviewImg.Source = null;
                 _flyoutIconPreviewImg.Visibility = Visibility.Collapsed;
                 _flyoutIconPlaceholderGlyph.Visibility = Visibility.Visible;
-                _flyoutIconBtnLabel.Text = "Set icon...";
+                _flyoutIconBtnLabel.Text = L.T("flyoutOpt.setIcon");
                 _clearFlyoutIconBtn.Visibility = Visibility.Collapsed;
             }
 
@@ -6256,10 +6266,10 @@ namespace WinBins.Views
 
             bool confirmed = ContentDialogWindow.ShowConfirm(
                 this,
-                $"Delete \"{_selectedBin.Name}\"?",
-                "This removes the Bin from Bins. Your apps, folders, and shortcuts on disk will not be affected.",
-                primaryText: "Delete",
-                cancelText: "Cancel",
+                L.T("dialog.deleteBin.title", _selectedBin.Name),
+                L.T("dialog.deleteBin.message"),
+                primaryText: L.T("common.delete"),
+                cancelText: L.T("common.cancel"),
                 isDestructive: true);
 
             if (!confirmed)

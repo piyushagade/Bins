@@ -388,5 +388,13 @@
   "dialog.prop.winMin": "Minimizada",
   "dialog.prop.alwaysAdmin": "Ejecutar siempre como administrador",
   "dialog.prop.includeOpenAll": "Incluir en espacio de trabajo \"Abrir todo\"",
-  "dialog.prop.launchDelay": "Retraso de inicio"
+  "dialog.prop.launchDelay": "Retraso de inicio",
+  "common.none": "Ninguno",
+  "common.change": "Cambiar...",
+  "picker.taskbar.runningOnTaskbar": "En ejecución en la barra de tareas",
+  "picker.taskbar.openFolderOnTaskbar": "Carpeta abierta en la barra de tareas • {0}",
+  "dialog.prop.workDirPlaceholder": "Por defecto, la carpeta de destino",
+  "dialog.prop.categoryPlaceholder": "p. ej., IDEs, Navegadores, Docs (vacío por defecto)",
+  "dialog.deleteBin.title": "¿Eliminar \"{0}\"?",
+  "dialog.deleteBin.message": "Esto elimina el Bin de Bins. Tus aplicaciones, carpetas y accesos directos en el disco no se verán afectados."
 }

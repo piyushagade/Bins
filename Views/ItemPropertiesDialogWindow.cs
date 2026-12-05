@@ -134,7 +134,7 @@ namespace WinBins.Views
                 wdGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 wdGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-                _workDirBox = FluentTheme.CreateTextBox(item.WorkingDirectory ?? string.Empty, "Defaults to target folder");
+                _workDirBox = FluentTheme.CreateTextBox(item.WorkingDirectory ?? string.Empty, L.T("dialog.prop.workDirPlaceholder"));
                 Grid.SetColumn(_workDirBox, 0);
                 wdGrid.Children.Add(_workDirBox);
 
@@ -149,7 +149,7 @@ namespace WinBins.Views
 
             // 5. Category / Section Tab
             root.Children.Add(CreateFieldLabel(L.T("dialog.prop.category")));
-            _sectionBox = FluentTheme.CreateTextBox(item.Section ?? string.Empty, "e.g. IDEs, Browsers, Docs (leave blank for default)");
+            _sectionBox = FluentTheme.CreateTextBox(item.Section ?? string.Empty, L.T("dialog.prop.categoryPlaceholder"));
             root.Children.Add(_sectionBox);
 
             var distinctSections = (existingSections ?? Enumerable.Empty<string>())
@@ -371,7 +371,7 @@ namespace WinBins.Views
             if (_delayValueText == null)
                 return;
             _delayValueText.Text = _selectedDelayMs <= 0
-                ? "None"
+                ? L.T("common.none")
                 : (_selectedDelayMs >= 1000 ? $"{_selectedDelayMs / 1000.0:0.#} s" : $"{_selectedDelayMs} ms");
         }
 

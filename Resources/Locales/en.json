@@ -388,5 +388,13 @@
   "dialog.prop.winMin": "Minimized",
   "dialog.prop.alwaysAdmin": "Always run as administrator",
   "dialog.prop.includeOpenAll": "Include in \"Open all\" workspace",
-  "dialog.prop.launchDelay": "Workspace launch delay"
+  "dialog.prop.launchDelay": "Workspace launch delay",
+  "common.none": "None",
+  "common.change": "Change...",
+  "picker.taskbar.runningOnTaskbar": "Running on Taskbar",
+  "picker.taskbar.openFolderOnTaskbar": "Open Folder on Taskbar • {0}",
+  "dialog.prop.workDirPlaceholder": "Defaults to target folder",
+  "dialog.prop.categoryPlaceholder": "e.g. IDEs, Browsers, Docs (leave blank for default)",
+  "dialog.deleteBin.title": "Delete \"{0}\"?",
+  "dialog.deleteBin.message": "This removes the Bin from Bins. Your apps, folders, and shortcuts on disk will not be affected."
 }

@@ -388,5 +388,13 @@
   "dialog.prop.winMin": "Minimiert",
   "dialog.prop.alwaysAdmin": "Immer als Administrator ausführen",
   "dialog.prop.includeOpenAll": "In „Alle öffnen“ aufnehmen",
-  "dialog.prop.launchDelay": "Startverzögerung"
+  "dialog.prop.launchDelay": "Startverzögerung",
+  "common.none": "Keine",
+  "common.change": "Ändern...",
+  "picker.taskbar.runningOnTaskbar": "Läuft in der Taskleiste",
+  "picker.taskbar.openFolderOnTaskbar": "Geöffneter Ordner in der Taskleiste • {0}",
+  "dialog.prop.workDirPlaceholder": "Standardmäßig Zielordner",
+  "dialog.prop.categoryPlaceholder": "z. B. IDEs, Browser, Dokumente (leer für Standard)",
+  "dialog.deleteBin.title": "„{0}“ löschen?",
+  "dialog.deleteBin.message": "Dadurch wird der Bin aus Bins entfernt. Deine Apps, Ordner und Verknüpfungen auf dem Datenträger bleiben unverändert."
 }

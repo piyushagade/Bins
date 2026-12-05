@@ -284,9 +284,31 @@ namespace WinBins.Views
             if (!(sender is ScrollViewer sv) || sv.ScrollableHeight <= 0)
                 return;
 
-            // Gentle, controlled vertical scroll (~26px per standard 120-delta notch, proportional for touchpads)
-            double deltaPx = -e.Delta * 0.22;
-            double target = Math.Max(0.0, Math.Min(sv.ScrollableHeight, sv.VerticalOffset + deltaPx));
+            // PreviewMouseWheel tunnels top-down through the logical tree (including ComboBox Popups).
+            // If the event originated inside a nested scrollable ScrollViewer or an open ComboBox dropdown,
+            // let the inner ScrollViewer handle it instead of scrolling the outer page.
+            if (e.OriginalSource is DependencyObject origin)
+            {
+                DependencyObject cur = origin;
+                while (cur != null && !ReferenceEquals(cur, sv))
+                {
+                    if (cur is ScrollViewer innerSv && innerSv.ScrollableHeight > 0)
+                        return;
+                    if (cur is ComboBox cb && cb.IsDropDownOpen)
+                        return;
+
+                    DependencyObject parent = (cur is Visual || cur is System.Windows.Media.Media3D.Visual3D)
+                        ? VisualTreeHelper.GetParent(cur)
+                        : null;
+                    if (parent == null)
+                        parent = LogicalTreeHelper.GetParent(cur);
+                    cur = parent;
+                }
+            }
+
+            // Gentle, controlled vertical scroll (~26px per standard 120-delta notch, or 1 item if CanContentScroll)
+            double delta = sv.CanContentScroll ? (-e.Delta / 120.0) : (-e.Delta * 0.22);
+            double target = Math.Max(0.0, Math.Min(sv.ScrollableHeight, sv.VerticalOffset + delta));
             sv.ScrollToVerticalOffset(target);
             e.Handled = true;
         }
@@ -487,6 +509,7 @@ namespace WinBins.Views
             var sv = new FrameworkElementFactory(typeof(ScrollViewer), "DropDownScrollViewer");
             sv.SetValue(ScrollViewer.VerticalScrollBarVisibilityProperty, ScrollBarVisibility.Auto);
             sv.SetValue(ScrollViewer.HorizontalScrollBarVisibilityProperty, ScrollBarVisibility.Disabled);
+            sv.SetValue(ScrollViewer.CanContentScrollProperty, false);
             var itemsPresenter = new FrameworkElementFactory(typeof(ItemsPresenter));
             sv.AppendChild(itemsPresenter);
             dropBorder.AppendChild(sv);
@@ -499,9 +522,11 @@ namespace WinBins.Views
             {
                 if (sender is ComboBox cb && cb.IsDropDownOpen)
                 {
-                    if (cb.Template?.FindName("DropDownScrollViewer", cb) is ScrollViewer dropSv)
+                    if (cb.Template?.FindName("DropDownScrollViewer", cb) is ScrollViewer dropSv && dropSv.ScrollableHeight > 0)
                     {
-                        dropSv.ScrollToVerticalOffset(dropSv.VerticalOffset - (e.Delta / 3.0));
+                        double deltaPx = -e.Delta * 0.14;
+                        double target = Math.Max(0.0, Math.Min(dropSv.ScrollableHeight, dropSv.VerticalOffset + deltaPx));
+                        dropSv.ScrollToVerticalOffset(target);
                         e.Handled = true;
                     }
                 }

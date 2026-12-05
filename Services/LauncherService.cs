@@ -869,7 +869,7 @@ namespace WinBins.Services
                                             {
                                                 Name = folderName,
                                                 ShortcutPath = localPath,
-                                                Category = "Open Folder on Taskbar • " + localPath
+                                                Category = L.T("picker.taskbar.openFolderOnTaskbar", localPath)
                                             };
                                         }
                                     }
@@ -994,7 +994,7 @@ namespace WinBins.Services
                                     {
                                         Name = matchedPkg.Name,
                                         ShortcutPath = matchedPkg.ShortcutPath,
-                                        Category = "Running on Taskbar",
+                                        Category = L.T("picker.taskbar.runningOnTaskbar"),
                                         IsPackagedApp = true
                                     };
                                 }
@@ -1011,7 +1011,7 @@ namespace WinBins.Services
                             {
                                 Name = displayName,
                                 ShortcutPath = exePath,
-                                Category = "Running on Taskbar"
+                                Category = L.T("picker.taskbar.runningOnTaskbar")
                             };
                         }
                     }
@@ -1190,8 +1190,8 @@ namespace WinBins.Services
                 else if (isRunning)
                 {
                     entry.Category = isFolder
-                        ? ("Open Folder on Taskbar • " + entry.ShortcutPath)
-                        : "Running on Taskbar";
+                        ? L.T("picker.taskbar.openFolderOnTaskbar", entry.ShortcutPath)
+                        : L.T("picker.taskbar.runningOnTaskbar");
                     rank = isFolder ? 1 : 0;
                 }
                 else
