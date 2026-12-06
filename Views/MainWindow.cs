@@ -218,8 +218,10 @@ namespace WinBins.Views
 
         // Update available banner
         private readonly UpdateCheckService _updateCheckService;
+        private readonly Action _onRequestAppExit;
         private Border _updateBanner;
         private TextBlock _updateBannerText;
+        private Button _updateBannerPrimaryBtn;
         private UpdateCheckResult _availableUpdate;
         private bool _updateBannerDismissed;
         private bool _hasAppliedSavedPlacement;
@@ -239,7 +241,8 @@ namespace WinBins.Views
             Action onOpenSearch = null,
             UpdateCheckService updateCheckService = null,
             Action onShelfConfigChanged = null,
-            Action onStashConfigChanged = null)
+            Action onStashConfigChanged = null,
+            Action onRequestAppExit = null)
         {
             _configService = configService;
             _iconService = iconService;
@@ -252,6 +255,7 @@ namespace WinBins.Views
             _updateCheckService = updateCheckService;
             _onShelfConfigChanged = onShelfConfigChanged;
             _onStashConfigChanged = onStashConfigChanged;
+            _onRequestAppExit = onRequestAppExit;
 
             Title = "Bins";
             Icon = IconService.GetAppIconBitmapSource();
@@ -989,18 +993,24 @@ namespace WinBins.Views
             Grid.SetColumn(_updateBannerText, 1);
             grid.Children.Add(_updateBannerText);
 
-            var viewBtn = FluentTheme.CreateButton(L.T("update.viewUpdate"), isPrimary: true, padding: new Thickness(10, 4, 10, 4));
-            viewBtn.Margin = new Thickness(10, 0, 6, 0);
-            viewBtn.Click += (_, __) =>
+            _updateBannerPrimaryBtn = FluentTheme.CreateButton(L.T("update.updateNow"), isPrimary: true, padding: new Thickness(10, 4, 10, 4));
+            _updateBannerPrimaryBtn.Margin = new Thickness(10, 0, 6, 0);
+            _updateBannerPrimaryBtn.Click += (_, __) =>
             {
-                string url = _availableUpdate?.ReleaseUrl;
-                if (!string.IsNullOrWhiteSpace(url))
+                if (_availableUpdate == null)
+                    return;
+
+                if (AutoUpdaterService.CanDirectUpdate(_availableUpdate))
                 {
-                    OpenExternalUrl(url);
+                    ShowUpdateDialog(_availableUpdate, autoStart: true);
+                }
+                else if (!string.IsNullOrWhiteSpace(_availableUpdate.ReleaseUrl))
+                {
+                    OpenExternalUrl(_availableUpdate.ReleaseUrl);
                 }
             };
-            Grid.SetColumn(viewBtn, 2);
-            grid.Children.Add(viewBtn);
+            Grid.SetColumn(_updateBannerPrimaryBtn, 2);
+            grid.Children.Add(_updateBannerPrimaryBtn);
 
             var dismissBtn = FluentTheme.CreateButton(L.T("common.dismiss"), padding: new Thickness(8, 4, 8, 4));
             dismissBtn.Click += (_, __) =>
@@ -1025,12 +1035,33 @@ namespace WinBins.Views
             if (update != null && update.IsUpdateAvailable && !_updateBannerDismissed)
             {
                 _updateBannerText.Text = L.T("update.availableDetail", update.LatestVersion, update.CurrentVersion);
+                if (_updateBannerPrimaryBtn != null)
+                {
+                    _updateBannerPrimaryBtn.Content = AutoUpdaterService.CanDirectUpdate(update)
+                        ? L.T("update.updateNow")
+                        : L.T("update.viewUpdate");
+                }
                 _updateBanner.Visibility = Visibility.Visible;
             }
             else
             {
                 _updateBanner.Visibility = Visibility.Collapsed;
             }
+        }
+
+        public void ShowUpdateDialog(UpdateCheckResult update = null, bool autoStart = false)
+        {
+            UpdateCheckResult target = update ?? _availableUpdate;
+            if (target == null || !target.IsUpdateAvailable)
+                return;
+
+            var dlg = new UpdateProgressDialogWindow(
+                this,
+                target,
+                _configService,
+                _onRequestAppExit,
+                autoStart: autoStart);
+            dlg.ShowDialog();
         }
 
         private Border BuildEmptyBinsView()
@@ -3443,9 +3474,21 @@ namespace WinBins.Views
             {
                 new ReleaseNotesEntry
                 {
+                    Version = "v1.9.0",
+                    Headline = "1-Click In-App Auto-Updater, Multi-Monitor & Auto-Hide Taskbar",
+                    IsLatest = true,
+                    Highlights = new[]
+                    {
+                        "Added a built-in 1-click Auto-Updater with a Fluent download progress dialog so you can update Bins directly inside the app.",
+                        "Added full multi-monitor taskbar support (primary + all secondary taskbars) and auto-hide taskbar awareness for Bin flyouts, hover peeks, and running-app indicators.",
+                        "Improved cloud backup & sync reliability."
+                    }
+                },
+                new ReleaseNotesEntry
+                {
                     Version = "v1.8.3",
                     Headline = "Localization & Dialog Polish",
-                    IsLatest = true,
+                    IsLatest = false,
                     Highlights = new[]
                     {
                         "Localized remaining dialog placeholders, Delete Bin confirmation prompts, and Taskbar picker labels across all 9 languages, with Fluent theme and launcher refinements."
@@ -6882,17 +6925,7 @@ namespace WinBins.Views
                 if (res.IsUpdateAvailable)
                 {
                     SetAvailableUpdate(res);
-                    bool openRelease = ContentDialogWindow.ShowConfirm(
-                        this,
-                        "Update Available",
-                        $"A newer version of Bins (v{res.LatestVersion}) is available on GitHub!\nYou are currently running v{res.CurrentVersion}.",
-                        primaryText: "View on GitHub",
-                        cancelText: "Later");
-
-                    if (openRelease)
-                    {
-                        OpenExternalUrl(res.ReleaseUrl);
-                    }
+                    ShowUpdateDialog(res, autoStart: false);
                 }
                 else
                 {

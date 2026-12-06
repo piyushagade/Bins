@@ -392,5 +392,15 @@
   "dialog.prop.workDirPlaceholder": "Domyślnie folder docelowy",
   "dialog.prop.categoryPlaceholder": "np. IDE, Przeglądarki, Dokumenty (zostaw puste dla domyślnej)",
   "dialog.deleteBin.title": "Usunąć „{0}”?",
-  "dialog.deleteBin.message": "Spowoduje to usunięcie Bina z programu Bins. Twoje aplikacje, foldery i skróty na dysku pozostaną nienaruszone."
+  "dialog.deleteBin.message": "Spowoduje to usunięcie Bina z programu Bins. Twoje aplikacje, foldery i skróty na dysku pozostaną nienaruszone.",
+  "update.updateNow": "Zaktualizuj teraz",
+  "update.dialogTitle": "Dostępna aktualizacja",
+  "update.dialogSummary": "Bins v{0} jest gotowy do instalacji (obecnie v{1}).",
+  "update.updateAndRestart": "Zaktualizuj i uruchom ponownie",
+  "update.viewOnGitHub": "Zobacz na GitHubie",
+  "update.later": "Później",
+  "update.status.downloading": "Pobieranie Bins v{0}...",
+  "update.status.verifying": "Weryfikowanie pakietu aktualizacji...",
+  "update.status.installing": "Instalowanie aktualizacji i ponowne uruchamianie Bins...",
+  "update.status.failed": "Aktualizacja nie powiodła się: {0}"
 }

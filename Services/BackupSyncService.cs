@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
+using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -18,7 +19,18 @@ namespace WinBins.Services
         public string CurrentVersion { get; set; }
         public string LatestVersion { get; set; }
         public string ReleaseUrl { get; set; }
+        public string InstallerDownloadUrl { get; set; }
+        public string InstallerFileName { get; set; }
+        public long InstallerSizeBytes { get; set; }
+        public string PortableExeDownloadUrl { get; set; }
+        public string PortableFileName { get; set; }
+        public long PortableSizeBytes { get; set; }
+        public string ReleaseNotes { get; set; }
         public string ErrorMessage { get; set; }
+
+        public bool HasDirectDownload =>
+            !string.IsNullOrWhiteSpace(InstallerDownloadUrl) ||
+            !string.IsNullOrWhiteSpace(PortableExeDownloadUrl);
     }
 
     public static class BackupSyncService
@@ -260,6 +272,55 @@ namespace WinBins.Services
             return Task.Run(() => CheckGitHubLatestReleaseSync());
         }
 
+        [DataContract]
+        private sealed class GitHubReleaseDto
+        {
+            [DataMember(Name = "tag_name")]
+            public string TagName { get; set; }
+
+            [DataMember(Name = "html_url")]
+            public string HtmlUrl { get; set; }
+
+            [DataMember(Name = "body")]
+            public string Body { get; set; }
+
+            [DataMember(Name = "assets")]
+            public List<GitHubReleaseAssetDto> Assets { get; set; }
+        }
+
+        [DataContract]
+        private sealed class GitHubReleaseAssetDto
+        {
+            [DataMember(Name = "name")]
+            public string Name { get; set; }
+
+            [DataMember(Name = "browser_download_url")]
+            public string BrowserDownloadUrl { get; set; }
+
+            [DataMember(Name = "size")]
+            public long Size { get; set; }
+        }
+
+        private static GitHubReleaseDto TryParseGitHubRelease(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json))
+                return null;
+
+            try
+            {
+                byte[] bytes = Encoding.UTF8.GetBytes(json);
+                using (var ms = new MemoryStream(bytes))
+                {
+                    var ser = new DataContractJsonSerializer(typeof(GitHubReleaseDto));
+                    return ser.ReadObject(ms) as GitHubReleaseDto;
+                }
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
         private static UpdateCheckResult CheckGitHubLatestReleaseSync()
         {
             var result = new UpdateCheckResult
@@ -280,8 +341,20 @@ namespace WinBins.Services
                 if (json != null)
                 {
                     reachedGitHub = true;
-                    tagName = ExtractJsonStringField(json, "tag_name");
-                    htmlUrl = ExtractJsonStringField(json, "html_url");
+                    GitHubReleaseDto dto = TryParseGitHubRelease(json);
+                    if (dto != null)
+                    {
+                        tagName = dto.TagName;
+                        htmlUrl = dto.HtmlUrl;
+                        result.ReleaseNotes = dto.Body;
+                        PopulateReleaseAssets(result, dto.Assets);
+                    }
+
+                    if (string.IsNullOrWhiteSpace(tagName))
+                    {
+                        tagName = ExtractJsonStringField(json, "tag_name");
+                        htmlUrl = ExtractJsonStringField(json, "html_url");
+                    }
                 }
 
                 // Fall back to /tags if repository uses git tags without formal GitHub Releases
@@ -338,6 +411,48 @@ namespace WinBins.Services
                 result.Success = false;
                 result.ErrorMessage = ex.Message;
                 return result;
+            }
+        }
+
+        private static void PopulateReleaseAssets(UpdateCheckResult result, List<GitHubReleaseAssetDto> assets)
+        {
+            if (result == null || assets == null || assets.Count == 0)
+                return;
+
+            foreach (GitHubReleaseAssetDto asset in assets)
+            {
+                if (asset == null || string.IsNullOrWhiteSpace(asset.Name) || string.IsNullOrWhiteSpace(asset.BrowserDownloadUrl))
+                    continue;
+
+                string name = asset.Name.Trim();
+                bool isExe = name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
+                bool isZip = name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+
+                if (isExe && name.IndexOf("setup", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    if (string.IsNullOrWhiteSpace(result.InstallerDownloadUrl) ||
+                        name.IndexOf("x64", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        result.InstallerDownloadUrl = asset.BrowserDownloadUrl;
+                        result.InstallerFileName = name;
+                        result.InstallerSizeBytes = asset.Size;
+                    }
+                }
+                else if (string.Equals(name, "Bins.exe", StringComparison.OrdinalIgnoreCase))
+                {
+                    result.PortableExeDownloadUrl = asset.BrowserDownloadUrl;
+                    result.PortableFileName = name;
+                    result.PortableSizeBytes = asset.Size;
+                }
+                else if (isZip &&
+                         string.IsNullOrWhiteSpace(result.PortableExeDownloadUrl) &&
+                         (name.IndexOf("portable", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                          name.IndexOf("bins", StringComparison.OrdinalIgnoreCase) >= 0))
+                {
+                    result.PortableExeDownloadUrl = asset.BrowserDownloadUrl;
+                    result.PortableFileName = name;
+                    result.PortableSizeBytes = asset.Size;
+                }
             }
         }
 

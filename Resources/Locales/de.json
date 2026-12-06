@@ -396,5 +396,15 @@
   "dialog.prop.workDirPlaceholder": "Standardmäßig Zielordner",
   "dialog.prop.categoryPlaceholder": "z. B. IDEs, Browser, Dokumente (leer für Standard)",
   "dialog.deleteBin.title": "„{0}“ löschen?",
-  "dialog.deleteBin.message": "Dadurch wird der Bin aus Bins entfernt. Deine Apps, Ordner und Verknüpfungen auf dem Datenträger bleiben unverändert."
+  "dialog.deleteBin.message": "Dadurch wird der Bin aus Bins entfernt. Deine Apps, Ordner und Verknüpfungen auf dem Datenträger bleiben unverändert.",
+  "update.updateNow": "Jetzt aktualisieren",
+  "update.dialogTitle": "Update verfügbar",
+  "update.dialogSummary": "Bins v{0} kann jetzt installiert werden (aktuell v{1}).",
+  "update.updateAndRestart": "Aktualisieren & neu starten",
+  "update.viewOnGitHub": "Auf GitHub ansehen",
+  "update.later": "Später",
+  "update.status.downloading": "Bins v{0} wird heruntergeladen...",
+  "update.status.verifying": "Update-Paket wird überprüft...",
+  "update.status.installing": "Update wird installiert & Bins neu gestartet...",
+  "update.status.failed": "Update fehlgeschlagen: {0}"
 }

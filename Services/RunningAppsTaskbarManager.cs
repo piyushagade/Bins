@@ -367,7 +367,7 @@ namespace WinBins.Services
             for (int i = orderedHidden.Count - 1; i >= 0; i--)
             {
                 IntPtr h = orderedHidden[i];
-                if (Win32Interop.IsWindow(h) && Win32Interop.IsWindowVisible(h) && !Win32Interop.IsWindowCloaked(h))
+                if (IsTaskbarEligibleAppWindow(h, _currentPid, out _, out _, excludePictureInPicture: true))
                 {
                     try { _taskbarList.AddTab(h); } catch { }
                 }
@@ -589,9 +589,10 @@ namespace WinBins.Services
                             continue;
                         }
 
+                        bool isStillEligible = IsTaskbarEligibleAppWindow(hwnd, _currentPid, out uint pid, out string className);
                         bool stillTargeted = false;
-                        if (hasAnyActiveTargets &&
-                            IsTaskbarEligibleAppWindow(hwnd, _currentPid, out uint pid, out string className) &&
+                        if (isStillEligible &&
+                            hasAnyActiveTargets &&
                             TryGetWindowProcessExe(hwnd, pid, pidExeCache, out string exePath))
                         {
                             stillTargeted = DoesProcessMatchTargets(
@@ -605,7 +606,9 @@ namespace WinBins.Services
 
                         if (!stillTargeted)
                         {
-                            if (!Win32Interop.IsWindowCloaked(hwnd))
+                            // Never call AddTab on a closing, untitled, cloaked, or otherwise non-taskbar-eligible window
+                            // (doing so can leave a blank ghost thumbnail under File Explorer or other apps).
+                            if (isStillEligible)
                             {
                                 try { _taskbarList.AddTab(hwnd); } catch { }
                             }
@@ -756,7 +759,7 @@ namespace WinBins.Services
             {
                 Win32Interop.EnumWindows((hwnd, lParam) =>
                 {
-                    if (!IsTaskbarEligibleAppWindow(hwnd, _currentPid, out uint pid, out string className))
+                    if (!IsTaskbarEligibleAppWindow(hwnd, _currentPid, out uint pid, out string className, excludePictureInPicture: true))
                         return true;
 
                     if (!TryGetWindowProcessExe(hwnd, pid, pidExeCache, out string exePath))
@@ -869,7 +872,7 @@ namespace WinBins.Services
             {
                 Win32Interop.EnumWindows((hwnd, lParam) =>
                 {
-                    if (!IsTaskbarEligibleAppWindow(hwnd, _currentPid, out uint pid, out string className))
+                    if (!IsTaskbarEligibleAppWindow(hwnd, _currentPid, out uint pid, out string className, excludePictureInPicture: true))
                         return true;
 
                     if (!TryGetWindowProcessExe(hwnd, pid, pidExeCache, out string exePath))
@@ -968,7 +971,7 @@ namespace WinBins.Services
             {
                 Win32Interop.EnumWindows((hwnd, lParam) =>
                 {
-                    if (!IsTaskbarEligibleAppWindow(hwnd, _currentPid, out uint pid, out string className))
+                    if (!IsTaskbarEligibleAppWindow(hwnd, _currentPid, out uint pid, out string className, excludePictureInPicture: true))
                         return true;
 
                     if (!TryGetWindowProcessExe(hwnd, pid, pidExeCache, out string exePath))
@@ -1228,7 +1231,12 @@ namespace WinBins.Services
             return false;
         }
 
-        private static bool IsTaskbarEligibleAppWindow(IntPtr hwnd, uint currentPid, out uint pid, out string className)
+        private static bool IsTaskbarEligibleAppWindow(
+            IntPtr hwnd,
+            uint currentPid,
+            out uint pid,
+            out string className,
+            bool excludePictureInPicture = false)
         {
             pid = 0;
             className = null;
@@ -1261,9 +1269,21 @@ namespace WinBins.Services
             if (!string.IsNullOrEmpty(className) && ExcludedWindowClasses.Contains(className))
                 return false;
 
-            // Ignore floating always-on-top browser Picture-in-Picture video overlays
-            if ((exStyle & Win32Interop.WS_EX_TOPMOST) != 0 && IsPictureInPictureWindow(hwnd, className))
+            // Ignore untitled / closing / preloaded File Explorer host windows even if WS_EX_APPWINDOW is set
+            if (string.Equals(className, "CabinetWClass", StringComparison.OrdinalIgnoreCase) &&
+                Win32Interop.GetWindowTextLengthW(hwnd) <= 0)
+            {
                 return false;
+            }
+
+            // Optionally exclude floating always-on-top browser Picture-in-Picture overlays from Bin UI lists
+            // while still allowing SyncRunningWindowsCore to hide their standalone taskbar button.
+            if (excludePictureInPicture &&
+                (exStyle & Win32Interop.WS_EX_TOPMOST) != 0 &&
+                IsPictureInPictureWindow(hwnd, className))
+            {
+                return false;
+            }
 
             return true;
         }
@@ -1329,9 +1349,7 @@ namespace WinBins.Services
             {
                 foreach (IntPtr hwnd in _hiddenHwnds.ToList())
                 {
-                    if (Win32Interop.IsWindow(hwnd) &&
-                        Win32Interop.IsWindowVisible(hwnd) &&
-                        !Win32Interop.IsWindowCloaked(hwnd))
+                    if (IsTaskbarEligibleAppWindow(hwnd, _currentPid, out _, out _))
                     {
                         try { _taskbarList.AddTab(hwnd); } catch { }
                     }

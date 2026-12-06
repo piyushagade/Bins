@@ -13,6 +13,13 @@ using WinBins.Models;
 
 namespace WinBins.Services
 {
+    public sealed class TaskbarButtonInstance
+    {
+        public string BinId { get; set; }
+        public IntPtr TrayHwnd { get; set; }
+        public System.Windows.Rect Bounds { get; set; }
+    }
+
     public class TaskbarBinHostManager : IDisposable
     {
         private const string WindowClassName = "WinBins_TaskbarHost_WndClass";
@@ -35,12 +42,21 @@ namespace WinBins.Services
         private bool _classRegistered;
         private bool _capturingOrder;
 
+        private sealed class CachedButtonEntry
+        {
+            public string BinId;
+            public IntPtr TrayHwnd;
+            public System.Windows.Rect Bounds;
+            public AutomationElement Element;
+        }
+
         private readonly object _buttonRectsLock = new object();
-        private Dictionary<string, System.Windows.Rect> _cachedButtonRects = new Dictionary<string, System.Windows.Rect>(StringComparer.OrdinalIgnoreCase);
-        private Dictionary<string, AutomationElement> _cachedButtonElements = new Dictionary<string, AutomationElement>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, Dictionary<IntPtr, CachedButtonEntry>> _cachedButtonsByBin =
+            new Dictionary<string, Dictionary<IntPtr, CachedButtonEntry>>(StringComparer.OrdinalIgnoreCase);
         private volatile bool _fastRefreshingRects;
         private long _lastButtonRectScanTick;
         private string _hoveredBinId;
+        private IntPtr _hoveredTrayHwnd = IntPtr.Zero;
         private int _hoverEnterTick;
         private bool _hoverFiredForCurrentStay;
         private bool _wasLeftButtonDownOutsideTray;
@@ -502,11 +518,65 @@ namespace WinBins.Services
             if (string.IsNullOrWhiteSpace(binId))
                 return false;
 
+            IntPtr primaryTray = Win32Interop.FindWindowExW(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null);
             lock (_buttonRectsLock)
             {
-                if (_cachedButtonRects.TryGetValue(binId, out System.Windows.Rect r) && !r.IsEmpty)
+                if (_cachedButtonsByBin.TryGetValue(binId, out Dictionary<IntPtr, CachedButtonEntry> byTray) && byTray.Count > 0)
                 {
-                    screenRect = r;
+                    if (primaryTray != IntPtr.Zero &&
+                        byTray.TryGetValue(primaryTray, out CachedButtonEntry primaryEntry) &&
+                        !primaryEntry.Bounds.IsEmpty)
+                    {
+                        screenRect = primaryEntry.Bounds;
+                        return true;
+                    }
+
+                    foreach (CachedButtonEntry entry in byTray.Values)
+                    {
+                        if (!entry.Bounds.IsEmpty)
+                        {
+                            screenRect = entry.Bounds;
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        public bool TryGetBinTaskbarRectNearPoint(string binId, System.Drawing.Point refScreenPx, out System.Windows.Rect screenRect)
+        {
+            screenRect = System.Windows.Rect.Empty;
+            if (string.IsNullOrWhiteSpace(binId))
+                return false;
+
+            lock (_buttonRectsLock)
+            {
+                if (!_cachedButtonsByBin.TryGetValue(binId, out Dictionary<IntPtr, CachedButtonEntry> byTray) || byTray.Count == 0)
+                    return false;
+
+                double bestDistSq = double.MaxValue;
+                System.Windows.Rect bestRect = System.Windows.Rect.Empty;
+                foreach (CachedButtonEntry entry in byTray.Values)
+                {
+                    if (entry.Bounds.IsEmpty)
+                        continue;
+
+                    double cx = entry.Bounds.Left + entry.Bounds.Width / 2.0;
+                    double cy = entry.Bounds.Top + entry.Bounds.Height / 2.0;
+                    double dx = cx - refScreenPx.X;
+                    double dy = cy - refScreenPx.Y;
+                    double distSq = dx * dx + dy * dy;
+                    if (distSq < bestDistSq)
+                    {
+                        bestDistSq = distSq;
+                        bestRect = entry.Bounds;
+                    }
+                }
+
+                if (!bestRect.IsEmpty)
+                {
+                    screenRect = bestRect;
                     return true;
                 }
             }
@@ -526,6 +596,46 @@ namespace WinBins.Services
             return false;
         }
 
+        public bool TryGetBinTaskbarAnchorPointNearPoint(string binId, System.Drawing.Point refScreenPx, out System.Drawing.Point anchorScreenPx)
+        {
+            anchorScreenPx = System.Drawing.Point.Empty;
+            if (TryGetBinTaskbarRectNearPoint(binId, refScreenPx, out System.Windows.Rect r))
+            {
+                anchorScreenPx = new System.Drawing.Point(
+                    (int)Math.Round(r.Left + r.Width / 2.0),
+                    (int)Math.Round(r.Top + r.Height / 2.0));
+                return true;
+            }
+            return false;
+        }
+
+        public List<TaskbarButtonInstance> GetAllBinTaskbarInstances(string binId)
+        {
+            var list = new List<TaskbarButtonInstance>();
+            if (string.IsNullOrWhiteSpace(binId))
+                return list;
+
+            lock (_buttonRectsLock)
+            {
+                if (_cachedButtonsByBin.TryGetValue(binId, out Dictionary<IntPtr, CachedButtonEntry> byTray))
+                {
+                    foreach (CachedButtonEntry entry in byTray.Values)
+                    {
+                        if (entry.TrayHwnd != IntPtr.Zero && !entry.Bounds.IsEmpty)
+                        {
+                            list.Add(new TaskbarButtonInstance
+                            {
+                                BinId = entry.BinId,
+                                TrayHwnd = entry.TrayHwnd,
+                                Bounds = entry.Bounds
+                            });
+                        }
+                    }
+                }
+            }
+            return list;
+        }
+
         private void HoverMonitorTimer_Tick(object sender, EventArgs e)
         {
             bool hoverEnabled = _configService.Current?.HoverToOpenFlyout == true;
@@ -534,18 +644,12 @@ namespace WinBins.Services
             if (!Win32Interop.GetCursorPos(out Win32Interop.POINT pt))
                 return;
 
-            IntPtr trayHwnd = Win32Interop.FindWindowExW(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null);
-            bool insideTray = false;
-            if (trayHwnd != IntPtr.Zero && Win32Interop.GetWindowRect(trayHwnd, out Win32Interop.RECT trayRect))
-            {
-                insideTray = pt.X >= trayRect.Left && pt.X <= trayRect.Right &&
-                             pt.Y >= trayRect.Top && pt.Y <= trayRect.Bottom;
-            }
-
-            if (!insideTray)
+            IntPtr trayHwnd = Win32Interop.FindTaskbarWindowAtPoint(pt, out _);
+            if (trayHwnd == IntPtr.Zero)
             {
                 _wasLeftButtonDownOutsideTray = leftDown;
                 _hoveredBinId = null;
+                _hoveredTrayHwnd = IntPtr.Zero;
                 _hoverFiredForCurrentStay = false;
                 _activeHoveredBinAnchor = null;
                 return;
@@ -567,15 +671,18 @@ namespace WinBins.Services
 
             lock (_buttonRectsLock)
             {
-                needRefresh = _cachedButtonRects.Count == 0 || Math.Abs(nowTick - _lastButtonRectScanTick) > 30000;
-                foreach (var kv in _cachedButtonRects)
+                needRefresh = _cachedButtonsByBin.Count == 0 || Math.Abs(nowTick - _lastButtonRectScanTick) > 30000;
+                foreach (var kv in _cachedButtonsByBin)
                 {
-                    System.Windows.Rect r = kv.Value;
-                    if (pt.X >= r.Left && pt.X <= r.Right && pt.Y >= r.Top && pt.Y <= r.Bottom)
+                    if (kv.Value.TryGetValue(trayHwnd, out CachedButtonEntry entry) && !entry.Bounds.IsEmpty)
                     {
-                        matchedBinId = kv.Key;
-                        matchedRect = r;
-                        break;
+                        System.Windows.Rect r = entry.Bounds;
+                        if (pt.X >= r.Left && pt.X <= r.Right && pt.Y >= r.Top && pt.Y <= r.Bottom)
+                        {
+                            matchedBinId = kv.Key;
+                            matchedRect = r;
+                            break;
+                        }
                     }
                 }
             }
@@ -588,6 +695,7 @@ namespace WinBins.Services
             if (string.IsNullOrEmpty(matchedBinId))
             {
                 _hoveredBinId = null;
+                _hoveredTrayHwnd = IntPtr.Zero;
                 _hoverFiredForCurrentStay = false;
                 _activeHoveredBinAnchor = null;
                 return;
@@ -603,9 +711,10 @@ namespace WinBins.Services
             // Always suppress the native Windows 11 taskbar button title tooltip while hovering any Bin icon
             Win32Interop.DismissTaskbarThumbnailWindows(currentBtnAnchor, cancelTrayHoverTooltip: true);
 
-            if (!string.Equals(_hoveredBinId, matchedBinId, StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(_hoveredBinId, matchedBinId, StringComparison.OrdinalIgnoreCase) || _hoveredTrayHwnd != trayHwnd)
             {
                 _hoveredBinId = matchedBinId;
+                _hoveredTrayHwnd = trayHwnd;
                 _hoverEnterTick = Environment.TickCount;
                 _hoverFiredForCurrentStay = false;
                 return;
@@ -657,7 +766,8 @@ namespace WinBins.Services
 
         /// <summary>
         /// Ultra-fast (~0.1ms) background query of cached AutomationElement.BoundingRectangle for active Bins
-        /// so bottom indicators stay locked onto centered Windows 11 taskbar buttons as apps open/close/animate.
+        /// across primary and secondary taskbars so bottom indicators stay locked onto centered Windows 11
+        /// taskbar buttons as apps open/close/animate.
         /// Falls back to a full UIA button scan only if an element is missing or invalidated.
         /// </summary>
         public void RefreshCachedButtonRectsFastAsync(IList<string> targetBinIds)
@@ -670,42 +780,67 @@ namespace WinBins.Services
             {
                 try
                 {
-                    var pairs = new List<Tuple<string, AutomationElement>>(targetBinIds.Count);
+                    var items = new List<Tuple<string, IntPtr, AutomationElement>>();
+                    bool needsFullScan = false;
                     lock (_buttonRectsLock)
                     {
                         foreach (string id in targetBinIds)
                         {
-                            if (!_cachedButtonElements.TryGetValue(id, out AutomationElement el) || el == null)
+                            if (!_cachedButtonsByBin.TryGetValue(id, out Dictionary<IntPtr, CachedButtonEntry> byTray) || byTray.Count == 0)
                             {
-                                CaptureTaskbarOrderAsync(forceRectScan: true);
-                                return;
+                                needsFullScan = true;
+                                break;
                             }
-                            pairs.Add(Tuple.Create(id, el));
+                            foreach (CachedButtonEntry entry in byTray.Values)
+                            {
+                                if (entry.Element == null)
+                                {
+                                    needsFullScan = true;
+                                    break;
+                                }
+                                items.Add(Tuple.Create(id, entry.TrayHwnd, entry.Element));
+                            }
+                            if (needsFullScan)
+                                break;
                         }
                     }
 
-                    var updated = new Dictionary<string, System.Windows.Rect>(StringComparer.OrdinalIgnoreCase);
-                    foreach (var pair in pairs)
+                    if (needsFullScan)
+                    {
+                        CaptureTaskbarOrderAsync(forceRectScan: true);
+                        return;
+                    }
+
+                    var updated = new List<Tuple<string, IntPtr, System.Windows.Rect>>(items.Count);
+                    foreach (var item in items)
                     {
                         try
                         {
-                            System.Windows.Rect r = pair.Item2.Current.BoundingRectangle;
+                            System.Windows.Rect r = item.Item3.Current.BoundingRectangle;
                             if (r.IsEmpty || double.IsInfinity(r.Left) || double.IsNaN(r.Left) || r.Width < 12 || r.Height < 12)
                             {
                                 lock (_buttonRectsLock)
                                 {
-                                    _cachedButtonElements.Remove(pair.Item1);
+                                    if (_cachedButtonsByBin.TryGetValue(item.Item1, out Dictionary<IntPtr, CachedButtonEntry> byTray) &&
+                                        byTray.TryGetValue(item.Item2, out CachedButtonEntry entry))
+                                    {
+                                        entry.Element = null;
+                                    }
                                 }
                                 CaptureTaskbarOrderAsync(forceRectScan: true);
                                 return;
                             }
-                            updated[pair.Item1] = r;
+                            updated.Add(Tuple.Create(item.Item1, item.Item2, r));
                         }
                         catch
                         {
                             lock (_buttonRectsLock)
                             {
-                                _cachedButtonElements.Remove(pair.Item1);
+                                if (_cachedButtonsByBin.TryGetValue(item.Item1, out Dictionary<IntPtr, CachedButtonEntry> byTray) &&
+                                    byTray.TryGetValue(item.Item2, out CachedButtonEntry entry))
+                                {
+                                    entry.Element = null;
+                                }
                             }
                             CaptureTaskbarOrderAsync(forceRectScan: true);
                             return;
@@ -715,16 +850,21 @@ namespace WinBins.Services
                     bool anyMoved = false;
                     lock (_buttonRectsLock)
                     {
-                        foreach (var kv in updated)
+                        foreach (var u in updated)
                         {
-                            if (!_cachedButtonRects.TryGetValue(kv.Key, out System.Windows.Rect prev) ||
-                                Math.Abs(prev.Left - kv.Value.Left) >= 0.5 ||
-                                Math.Abs(prev.Top - kv.Value.Top) >= 0.5 ||
-                                Math.Abs(prev.Width - kv.Value.Width) >= 0.5 ||
-                                Math.Abs(prev.Height - kv.Value.Height) >= 0.5)
+                            if (_cachedButtonsByBin.TryGetValue(u.Item1, out Dictionary<IntPtr, CachedButtonEntry> byTray) &&
+                                byTray.TryGetValue(u.Item2, out CachedButtonEntry entry))
                             {
-                                _cachedButtonRects[kv.Key] = kv.Value;
-                                anyMoved = true;
+                                System.Windows.Rect prev = entry.Bounds;
+                                System.Windows.Rect next = u.Item3;
+                                if (Math.Abs(prev.Left - next.Left) >= 0.5 ||
+                                    Math.Abs(prev.Top - next.Top) >= 0.5 ||
+                                    Math.Abs(prev.Width - next.Width) >= 0.5 ||
+                                    Math.Abs(prev.Height - next.Height) >= 0.5)
+                                {
+                                    entry.Bounds = next;
+                                    anyMoved = true;
+                                }
                             }
                         }
                     }
@@ -757,6 +897,53 @@ namespace WinBins.Services
                 .ToList();
         }
 
+        private void MergeDiscoveredButtonEntries(List<CachedButtonEntry> discovered, HashSet<string> activeSet)
+        {
+            if (discovered == null || discovered.Count == 0)
+                return;
+
+            lock (_buttonRectsLock)
+            {
+                // Merge newly discovered entries rather than wiping the cache on partial/transient UIA scans
+                foreach (CachedButtonEntry entry in discovered)
+                {
+                    if (entry == null || string.IsNullOrWhiteSpace(entry.BinId) || entry.TrayHwnd == IntPtr.Zero)
+                        continue;
+
+                    if (!_cachedButtonsByBin.TryGetValue(entry.BinId, out Dictionary<IntPtr, CachedButtonEntry> byTray))
+                    {
+                        byTray = new Dictionary<IntPtr, CachedButtonEntry>();
+                        _cachedButtonsByBin[entry.BinId] = byTray;
+                    }
+                    byTray[entry.TrayHwnd] = entry;
+                }
+
+                foreach (string existingId in _cachedButtonsByBin.Keys.ToList())
+                {
+                    if (activeSet != null && !activeSet.Contains(existingId))
+                    {
+                        _cachedButtonsByBin.Remove(existingId);
+                        continue;
+                    }
+
+                    Dictionary<IntPtr, CachedButtonEntry> byTray = _cachedButtonsByBin[existingId];
+                    foreach (IntPtr trayHwnd in byTray.Keys.ToList())
+                    {
+                        if (!Win32Interop.IsWindow(trayHwnd))
+                        {
+                            byTray.Remove(trayHwnd);
+                        }
+                    }
+                    if (byTray.Count == 0)
+                    {
+                        _cachedButtonsByBin.Remove(existingId);
+                    }
+                }
+
+                _lastButtonRectScanTick = Environment.TickCount;
+            }
+        }
+
         private void CaptureTaskbarOrderAsync(bool forceRectScan = false)
         {
             if (_capturingOrder)
@@ -770,7 +957,7 @@ namespace WinBins.Services
             {
                 lock (_buttonRectsLock)
                 {
-                    if (_cachedButtonRects.Count > 0 && Math.Abs(Environment.TickCount - _lastButtonRectScanTick) < 3500)
+                    if (_cachedButtonsByBin.Count > 0 && Math.Abs(Environment.TickCount - _lastButtonRectScanTick) < 3500)
                         return;
                 }
             }
@@ -783,35 +970,11 @@ namespace WinBins.Services
                 {
                     var orderedIds = ReadBinOrderAndRectsFromTaskbarUiAutomation(
                         activeBinIds,
-                        out Dictionary<string, System.Windows.Rect> rects,
-                        out Dictionary<string, AutomationElement> elements);
-                    if (rects != null && rects.Count > 0)
+                        out List<CachedButtonEntry> entries);
+                    if (entries != null && entries.Count > 0)
                     {
                         var activeSet = new HashSet<string>(activeBinIds, StringComparer.OrdinalIgnoreCase);
-                        lock (_buttonRectsLock)
-                        {
-                            // Merge newly discovered rects rather than wiping the cache on partial/transient UIA scans
-                            foreach (var kv in rects)
-                            {
-                                _cachedButtonRects[kv.Key] = kv.Value;
-                            }
-                            if (elements != null)
-                            {
-                                foreach (var kv in elements)
-                                {
-                                    _cachedButtonElements[kv.Key] = kv.Value;
-                                }
-                            }
-                            foreach (string existingId in _cachedButtonRects.Keys.ToList())
-                            {
-                                if (!activeSet.Contains(existingId))
-                                {
-                                    _cachedButtonRects.Remove(existingId);
-                                    _cachedButtonElements.Remove(existingId);
-                                }
-                            }
-                            _lastButtonRectScanTick = Environment.TickCount;
-                        }
+                        MergeDiscoveredButtonEntries(entries, activeSet);
                     }
 
                     _dispatcher.BeginInvoke(new Action(() =>
@@ -843,25 +1006,10 @@ namespace WinBins.Services
             {
                 var orderedIds = ReadBinOrderAndRectsFromTaskbarUiAutomation(
                     activeBinIds,
-                    out Dictionary<string, System.Windows.Rect> rects,
-                    out Dictionary<string, AutomationElement> elements);
-                if (rects != null && rects.Count > 0)
+                    out List<CachedButtonEntry> entries);
+                if (entries != null && entries.Count > 0)
                 {
-                    lock (_buttonRectsLock)
-                    {
-                        foreach (var kv in rects)
-                        {
-                            _cachedButtonRects[kv.Key] = kv.Value;
-                        }
-                        if (elements != null)
-                        {
-                            foreach (var kv in elements)
-                            {
-                                _cachedButtonElements[kv.Key] = kv.Value;
-                            }
-                        }
-                        _lastButtonRectScanTick = Environment.TickCount;
-                    }
+                    MergeDiscoveredButtonEntries(entries, activeSet: null);
                 }
 
                 if (orderedIds != null && orderedIds.Count > 1)
@@ -899,53 +1047,74 @@ namespace WinBins.Services
 
         private static List<string> ReadBinOrderAndRectsFromTaskbarUiAutomation(
             List<string> activeBinIds,
-            out Dictionary<string, System.Windows.Rect> foundRects,
-            out Dictionary<string, AutomationElement> foundElements)
+            out List<CachedButtonEntry> foundEntries)
         {
-            foundRects = new Dictionary<string, System.Windows.Rect>(StringComparer.OrdinalIgnoreCase);
-            foundElements = new Dictionary<string, AutomationElement>(StringComparer.OrdinalIgnoreCase);
+            foundEntries = new List<CachedButtonEntry>();
             if (activeBinIds == null || activeBinIds.Count == 0)
                 return null;
 
-            IntPtr trayHwnd = Win32Interop.FindWindowExW(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null);
-            if (trayHwnd == IntPtr.Zero)
+            List<IntPtr> taskbars = Win32Interop.GetAllTaskbarWindows();
+            if (taskbars.Count == 0)
                 return null;
 
-            AutomationElement trayEl = AutomationElement.FromHandle(trayHwnd);
-            if (trayEl == null)
-                return null;
-
+            IntPtr primaryTray = Win32Interop.FindWindowExW(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null);
+            var primaryPositions = new List<Tuple<string, double>>();
             var condition = new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button);
-            AutomationElementCollection buttons = trayEl.FindAll(TreeScope.Descendants, condition);
-            if (buttons == null || buttons.Count == 0)
-                return null;
 
-            var foundPositions = new List<Tuple<string, double>>();
-            var matchedSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-            for (int i = 0; i < buttons.Count; i++)
+            foreach (IntPtr trayHwnd in taskbars)
             {
+                if (trayHwnd == IntPtr.Zero)
+                    continue;
+
                 try
                 {
-                    AutomationElement btn = buttons[i];
-                    string autoId = btn.Current.AutomationId ?? string.Empty;
-                    if (string.IsNullOrEmpty(autoId))
+                    AutomationElement trayEl = AutomationElement.FromHandle(trayHwnd);
+                    if (trayEl == null)
                         continue;
 
-                    foreach (string binId in activeBinIds)
+                    AutomationElementCollection buttons = trayEl.FindAll(TreeScope.Descendants, condition);
+                    if (buttons == null || buttons.Count == 0)
+                        continue;
+
+                    bool isPrimary = trayHwnd == primaryTray;
+                    var matchedOnThisTray = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                    for (int i = 0; i < buttons.Count; i++)
                     {
-                        if (!matchedSet.Contains(binId) &&
-                            autoId.IndexOf(binId, StringComparison.OrdinalIgnoreCase) >= 0)
+                        try
                         {
-                            System.Windows.Rect rect = btn.Current.BoundingRectangle;
-                            if (!rect.IsEmpty && !double.IsInfinity(rect.Left) && !double.IsNaN(rect.Left))
+                            AutomationElement btn = buttons[i];
+                            string autoId = btn.Current.AutomationId ?? string.Empty;
+                            if (string.IsNullOrEmpty(autoId))
+                                continue;
+
+                            foreach (string binId in activeBinIds)
                             {
-                                matchedSet.Add(binId);
-                                foundRects[binId] = rect;
-                                foundElements[binId] = btn;
-                                foundPositions.Add(Tuple.Create(binId, rect.Left));
+                                if (!matchedOnThisTray.Contains(binId) &&
+                                    autoId.IndexOf(binId, StringComparison.OrdinalIgnoreCase) >= 0)
+                                {
+                                    System.Windows.Rect rect = btn.Current.BoundingRectangle;
+                                    if (!rect.IsEmpty && !double.IsInfinity(rect.Left) && !double.IsNaN(rect.Left))
+                                    {
+                                        matchedOnThisTray.Add(binId);
+                                        foundEntries.Add(new CachedButtonEntry
+                                        {
+                                            BinId = binId,
+                                            TrayHwnd = trayHwnd,
+                                            Bounds = rect,
+                                            Element = btn
+                                        });
+                                        if (isPrimary)
+                                        {
+                                            primaryPositions.Add(Tuple.Create(binId, rect.Left));
+                                        }
+                                    }
+                                    break;
+                                }
                             }
-                            break;
+                        }
+                        catch
+                        {
                         }
                     }
                 }
@@ -954,10 +1123,10 @@ namespace WinBins.Services
                 }
             }
 
-            if (foundPositions.Count < 2)
+            if (primaryPositions.Count < 2)
                 return null;
 
-            return foundPositions
+            return primaryPositions
                 .OrderBy(t => t.Item2)
                 .Select(t => t.Item1)
                 .ToList();
@@ -1152,8 +1321,11 @@ namespace WinBins.Services
             if (trayPid == 0)
                 return;
 
-            if (_tooltipShowHook != IntPtr.Zero && _hookedTrayPid == trayPid && _hookedTrayHwnd == trayHwnd)
+            if (_tooltipShowHook != IntPtr.Zero && _hookedTrayPid == trayPid)
+            {
+                _hookedTrayHwnd = trayHwnd;
                 return;
+            }
 
             UnhookTooltipWinEventHooks();
             _hookedTrayHwnd = trayHwnd;

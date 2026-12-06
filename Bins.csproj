@@ -87,6 +87,7 @@
     <Compile Include="Services\BackupSyncService.cs" />
     <Compile Include="Services\AnalyticsService.cs" />
     <Compile Include="Services\UpdateCheckService.cs" />
+    <Compile Include="Services\AutoUpdaterService.cs" />
     <Compile Include="Services\ShellContextMenuService.cs" />
     <Compile Include="Services\RunningAppsTaskbarManager.cs" />
     <Compile Include="Services\TaskbarBinHostManager.cs" />
@@ -107,6 +108,7 @@
     <Compile Include="Views\TrayMenuWindow.cs" />
     <Compile Include="Views\LanguagePickerDialogWindow.cs" />
     <Compile Include="Views\TaskbarPinGuideDialog.cs" />
+    <Compile Include="Views\UpdateProgressDialogWindow.cs" />
     <Compile Include="Views\MainWindow.cs" />
   </ItemGroup>
 

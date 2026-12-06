@@ -396,5 +396,15 @@
   "dialog.prop.workDirPlaceholder": "默认为目标文件夹",
   "dialog.prop.categoryPlaceholder": "例如 IDEs、浏览器、文档（留空为默认）",
   "dialog.deleteBin.title": "删除“{0}”？",
-  "dialog.deleteBin.message": "这将从 Bins 中移除该 Bin。磁盘上的应用、文件夹和快捷方式不会受到影响。"
+  "dialog.deleteBin.message": "这将从 Bins 中移除该 Bin。磁盘上的应用、文件夹和快捷方式不会受到影响。",
+  "update.updateNow": "立即更新",
+  "update.dialogTitle": "发现新版本",
+  "update.dialogSummary": "Bins v{0} 已准备就绪，可立即安装（当前版本 v{1}）。",
+  "update.updateAndRestart": "更新并重启",
+  "update.viewOnGitHub": "在 GitHub 上查看",
+  "update.later": "稍后",
+  "update.status.downloading": "正在下载 Bins v{0}...",
+  "update.status.verifying": "正在验证更新包...",
+  "update.status.installing": "正在安装更新并重启 Bins...",
+  "update.status.failed": "更新失败：{0}"
 }

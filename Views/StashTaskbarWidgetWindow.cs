@@ -220,7 +220,7 @@ namespace WinBins.Views
 
             _layoutTimer = new DispatcherTimer(DispatcherPriority.Background, Dispatcher)
             {
-                Interval = TimeSpan.FromMilliseconds(450)
+                Interval = TimeSpan.FromMilliseconds(150)
             };
             _layoutTimer.Tick += (_, __) => SyncPositionAndVisibility();
 

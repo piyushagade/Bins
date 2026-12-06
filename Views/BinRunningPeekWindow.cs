@@ -25,6 +25,7 @@ namespace WinBins.Views
         private readonly IconService _iconService;
         private readonly RunningAppsTaskbarManager _runningAppsManager;
         private readonly TaskbarBinHostManager _taskbarManager;
+        private readonly Action<BinGroup, System.Drawing.Point> _onOpenBinRequested;
 
         private readonly Border _outerBorder;
         private readonly Grid _animRoot;
@@ -49,12 +50,14 @@ namespace WinBins.Views
             ConfigService configService,
             IconService iconService,
             RunningAppsTaskbarManager runningAppsManager,
-            TaskbarBinHostManager taskbarManager)
+            TaskbarBinHostManager taskbarManager,
+            Action<BinGroup, System.Drawing.Point> onOpenBinRequested = null)
         {
             _configService = configService;
             _iconService = iconService;
             _runningAppsManager = runningAppsManager;
             _taskbarManager = taskbarManager;
+            _onOpenBinRequested = onOpenBinRequested;
 
             Title = "Bin Open Windows";
             WindowStyle = WindowStyle.None;
@@ -131,10 +134,9 @@ namespace WinBins.Views
 
             var rootStack = new StackPanel();
 
-            // Header bar: [Accent Dot] Open in <Bin>        [N]
+            // Header bar: [Accent Dot] Open in <Bin>        [N] (clickable to open the Bin flyout)
             var headerDock = new DockPanel
             {
-                Margin = new Thickness(4, 0, 4, 5),
                 LastChildFill = true
             };
 
@@ -184,7 +186,29 @@ namespace WinBins.Views
             titleRow.Children.Add(_headerTitle);
             headerDock.Children.Add(titleRow);
 
-            rootStack.Children.Add(headerDock);
+            var headerBtn = new Border
+            {
+                Background = Brushes.Transparent,
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(4, 3, 4, 3),
+                Margin = new Thickness(0, 0, 0, 4),
+                Cursor = Cursors.Hand,
+                Child = headerDock
+            };
+            headerBtn.MouseEnter += (_, __) => headerBtn.Background = FluentTheme.SubtleHoverBg;
+            headerBtn.MouseLeave += (_, __) => headerBtn.Background = Brushes.Transparent;
+            headerBtn.MouseLeftButtonUp += (_, e) =>
+            {
+                e.Handled = true;
+                BinGroup target = _currentBin;
+                System.Drawing.Point anchor = _lastAnchorPx;
+                HidePeek();
+                if (target != null)
+                {
+                    _onOpenBinRequested?.Invoke(target, anchor);
+                }
+            };
+            rootStack.Children.Add(headerBtn);
 
             _rowsPanel = new StackPanel();
             _rowsScroll = new ScrollViewer
@@ -877,7 +901,7 @@ namespace WinBins.Views
 
             bool insideButton = false;
             if (_taskbarManager != null &&
-                _taskbarManager.TryGetBinTaskbarRect(_currentBin.Id, out Rect btnRect))
+                _taskbarManager.TryGetBinTaskbarRectNearPoint(_currentBin.Id, _lastAnchorPx, out Rect btnRect))
             {
                 const double btnPad = 14;
                 if (pt.X >= btnRect.Left - btnPad && pt.X <= btnRect.Right + btnPad &&
@@ -925,8 +949,8 @@ namespace WinBins.Views
             int popupH = Math.Max(44, (int)Math.Ceiling(ActualHeight * scale));
 
             var screen = System.Windows.Forms.Screen.FromPoint(anchorPx);
-            System.Drawing.Rectangle work = screen.WorkingArea;
             System.Drawing.Rectangle bounds = screen.Bounds;
+            System.Drawing.Rectangle work = Win32Interop.GetEffectiveWorkArea(anchorPx, screen.WorkingArea, bounds);
 
             const int margin = 12;
             int targetX;

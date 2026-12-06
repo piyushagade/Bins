@@ -396,5 +396,15 @@
   "dialog.prop.workDirPlaceholder": "Por defecto, la carpeta de destino",
   "dialog.prop.categoryPlaceholder": "p. ej., IDEs, Navegadores, Docs (vacío por defecto)",
   "dialog.deleteBin.title": "¿Eliminar \"{0}\"?",
-  "dialog.deleteBin.message": "Esto elimina el Bin de Bins. Tus aplicaciones, carpetas y accesos directos en el disco no se verán afectados."
+  "dialog.deleteBin.message": "Esto elimina el Bin de Bins. Tus aplicaciones, carpetas y accesos directos en el disco no se verán afectados.",
+  "update.updateNow": "Actualizar ahora",
+  "update.dialogTitle": "Actualización disponible",
+  "update.dialogSummary": "Bins v{0} está listo para instalar (versión actual v{1}).",
+  "update.updateAndRestart": "Actualizar y reiniciar",
+  "update.viewOnGitHub": "Ver en GitHub",
+  "update.later": "Más tarde",
+  "update.status.downloading": "Descargando Bins v{0}...",
+  "update.status.verifying": "Verificando paquete de actualización...",
+  "update.status.installing": "Instalando actualización y reiniciando Bins...",
+  "update.status.failed": "Error al actualizar: {0}"
 }

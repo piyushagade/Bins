@@ -457,7 +457,11 @@ namespace WinBins
                     _configService,
                     _iconService,
                     _runningAppsManager,
-                    _taskbarManager);
+                    _taskbarManager,
+                    (bin, anchorPt) =>
+                    {
+                        _popupWindow?.ToggleAtScreenPoint(bin, anchorPt);
+                    });
             }
             return _peekWindow;
         }
@@ -536,7 +540,8 @@ namespace WinBins
                     onStashConfigChanged: () =>
                     {
                         _stashWidgetWindow?.SyncSettings();
-                    });
+                    },
+                    onRequestAppExit: ExitCleanly);
 
                 win.IsVisibleChanged += (_, __) => _indicatorOverlayManager?.NotifyTaskbarLayoutShifted();
                 win.Closed += (_, __) =>
@@ -622,19 +627,29 @@ namespace WinBins
             _trayIcon.BalloonTipClicked += (_, __) =>
             {
                 string url = _pendingBalloonClickUrl;
-                if (!string.IsNullOrWhiteSpace(url))
+                _pendingBalloonClickUrl = null;
+                Dispatcher.BeginInvoke(new Action(() =>
                 {
-                    _pendingBalloonClickUrl = null;
-                    try
+                    if (AutoUpdaterService.CanDirectUpdate(_availableUpdate))
                     {
-                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                        {
-                            FileName = url,
-                            UseShellExecute = true
-                        });
+                        ShowManager(null);
+                        _mainWindow?.ShowUpdateDialog(_availableUpdate, autoStart: false);
+                        return;
                     }
-                    catch { }
-                }
+
+                    if (!string.IsNullOrWhiteSpace(url))
+                    {
+                        try
+                        {
+                            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                            {
+                                FileName = url,
+                                UseShellExecute = true
+                            });
+                        }
+                        catch { }
+                    }
+                }));
             };
         }
 
@@ -672,6 +687,13 @@ namespace WinBins
                 onExit: ExitCleanly,
                 onOpenReleaseUrl: url =>
                 {
+                    if (AutoUpdaterService.CanDirectUpdate(_availableUpdate))
+                    {
+                        ShowManager(null);
+                        _mainWindow?.ShowUpdateDialog(_availableUpdate, autoStart: false);
+                        return;
+                    }
+
                     try
                     {
                         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo

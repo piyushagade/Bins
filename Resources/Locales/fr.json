@@ -396,5 +396,15 @@
   "dialog.prop.workDirPlaceholder": "Dossier cible par défaut",
   "dialog.prop.categoryPlaceholder": "ex. IDE, Navigateurs, Docs (laisser vide par défaut)",
   "dialog.deleteBin.title": "Supprimer « {0} » ?",
-  "dialog.deleteBin.message": "Cela supprime le Bin de Bins. Vos applications, dossiers et raccourcis sur le disque ne seront pas affectés."
+  "dialog.deleteBin.message": "Cela supprime le Bin de Bins. Vos applications, dossiers et raccourcis sur le disque ne seront pas affectés.",
+  "update.updateNow": "Mettre à jour",
+  "update.dialogTitle": "Mise à jour disponible",
+  "update.dialogSummary": "Bins v{0} est prêt à être installé (version actuelle v{1}).",
+  "update.updateAndRestart": "Mettre à jour et redémarrer",
+  "update.viewOnGitHub": "Voir sur GitHub",
+  "update.later": "Plus tard",
+  "update.status.downloading": "Téléchargement de Bins v{0}...",
+  "update.status.verifying": "Vérification du package...",
+  "update.status.installing": "Installation et redémarrage de Bins...",
+  "update.status.failed": "Échec de la mise à jour : {0}"
 }

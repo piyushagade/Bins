@@ -396,5 +396,15 @@
   "dialog.prop.workDirPlaceholder": "既定では対象フォルダー",
   "dialog.prop.categoryPlaceholder": "例: IDE, ブラウザー, ドキュメント (空欄で既定)",
   "dialog.deleteBin.title": "「{0}」を削除しますか？",
-  "dialog.deleteBin.message": "Bins からこの Bin が削除されます。ディスク上のアプリ、フォルダー、ショートカットには影響しません。"
+  "dialog.deleteBin.message": "Bins からこの Bin が削除されます。ディスク上のアプリ、フォルダー、ショートカットには影響しません。",
+  "update.updateNow": "今すぐ更新",
+  "update.dialogTitle": "アップデートが利用可能です",
+  "update.dialogSummary": "Bins v{0} をインストールできます（現在 v{1}）。",
+  "update.updateAndRestart": "更新して再起動",
+  "update.viewOnGitHub": "GitHub で表示",
+  "update.later": "後で",
+  "update.status.downloading": "Bins v{0} をダウンロード中...",
+  "update.status.verifying": "アップデートパッケージを検証中...",
+  "update.status.installing": "インストールして Bins を再起動中...",
+  "update.status.failed": "更新に失敗しました: {0}"
 }

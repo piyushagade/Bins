@@ -570,7 +570,7 @@ namespace WinBins.Views
             Win32Interop.DismissTaskbarThumbnailWindows(anchorScreenPx, cancelTrayHoverTooltip: true);
 
             if (_taskbarManager != null &&
-                _taskbarManager.TryGetBinTaskbarAnchorPoint(bin.Id, out System.Drawing.Point taskbarCenter))
+                _taskbarManager.TryGetBinTaskbarAnchorPointNearPoint(bin.Id, anchorScreenPx, out System.Drawing.Point taskbarCenter))
             {
                 var anchorScreen = System.Windows.Forms.Screen.FromPoint(anchorScreenPx);
                 var taskbarScreen = System.Windows.Forms.Screen.FromPoint(taskbarCenter);
@@ -662,7 +662,7 @@ namespace WinBins.Views
             bool insideButton = false;
             Rect btnRect = Rect.Empty;
             if (_taskbarManager != null &&
-                _taskbarManager.TryGetBinTaskbarRect(_currentBin.Id, out btnRect))
+                _taskbarManager.TryGetBinTaskbarRectNearPoint(_currentBin.Id, _lastAnchorScreenPx, out btnRect))
             {
                 const double btnPad = 14;
                 if (pt.X >= btnRect.Left - btnPad && pt.X <= btnRect.Right + btnPad &&
@@ -3236,8 +3236,8 @@ namespace WinBins.Views
             int popupH = Math.Max(48, (int)Math.Ceiling(ActualHeight * scale));
 
             var screen = System.Windows.Forms.Screen.FromPoint(anchorPx);
-            System.Drawing.Rectangle work = screen.WorkingArea;
             System.Drawing.Rectangle bounds = screen.Bounds;
+            System.Drawing.Rectangle work = Win32Interop.GetEffectiveWorkArea(anchorPx, screen.WorkingArea, bounds);
 
             const int margin = 12;
             int targetX;

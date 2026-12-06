@@ -25,9 +25,24 @@ namespace WinBins.Services
         private sealed class IndicatorSlotWindow
         {
             public string BinId;
+            public IntPtr TrayHwnd;
             public IntPtr Hwnd;
             public string LastSignature;
             public bool IsShown;
+        }
+
+        private static string MakeSlotKey(string binId, IntPtr trayHwnd)
+        {
+            return binId + "|" + trayHwnd.ToInt64().ToString();
+        }
+
+        private List<string> GetActiveOverlayBinIds()
+        {
+            return _overlays.Values
+                .Where(s => s != null && !string.IsNullOrWhiteSpace(s.BinId))
+                .Select(s => s.BinId)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
         }
 
         private readonly ConfigService _configService;
@@ -120,7 +135,7 @@ namespace WinBins.Services
                 }
 
                 _settleBurstStepsRemaining--;
-                _taskbarManager.RefreshCachedButtonRectsFastAsync(_overlays.Keys.ToList());
+                _taskbarManager.RefreshCachedButtonRectsFastAsync(GetActiveOverlayBinIds());
                 if (_settleBurstStepsRemaining <= 0)
                 {
                     _settleBurstTimer.Stop();
@@ -136,7 +151,7 @@ namespace WinBins.Services
             {
                 if (_overlays.Count > 0)
                 {
-                    _taskbarManager.RefreshCachedButtonRectsFastAsync(_overlays.Keys.ToList());
+                    _taskbarManager.RefreshCachedButtonRectsFastAsync(GetActiveOverlayBinIds());
                 }
                 SyncIndicators();
             };
@@ -223,13 +238,14 @@ namespace WinBins.Services
 
         private void EnsureOverlaysAboveTaskbar()
         {
-            IntPtr trayHwnd = _cachedTrayHwnd;
-            if (trayHwnd == IntPtr.Zero || !Win32Interop.IsWindow(trayHwnd))
+            IntPtr primaryTray = _cachedTrayHwnd;
+            if (primaryTray == IntPtr.Zero || !Win32Interop.IsWindow(primaryTray))
             {
-                trayHwnd = Win32Interop.FindWindowExW(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null);
-                if (trayHwnd == IntPtr.Zero)
-                    return;
-                EnsureTrayReorderHook(trayHwnd);
+                primaryTray = Win32Interop.FindWindowExW(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null);
+                if (primaryTray != IntPtr.Zero)
+                {
+                    EnsureTrayReorderHook(primaryTray);
+                }
             }
 
             const uint flags = Win32Interop.SWP_NOSIZE | Win32Interop.SWP_NOMOVE | Win32Interop.SWP_NOACTIVATE | 0x0200 /* SWP_NOOWNERZORDER */;
@@ -238,7 +254,8 @@ namespace WinBins.Services
                 if (!slot.IsShown || slot.Hwnd == IntPtr.Zero || !Win32Interop.IsWindow(slot.Hwnd))
                     continue;
 
-                if (IsWindowBelowTarget(slot.Hwnd, trayHwnd))
+                IntPtr targetTray = slot.TrayHwnd != IntPtr.Zero ? slot.TrayHwnd : primaryTray;
+                if (targetTray != IntPtr.Zero && Win32Interop.IsWindow(targetTray) && IsWindowBelowTarget(slot.Hwnd, targetTray))
                 {
                     Win32Interop.SetWindowPos(slot.Hwnd, Win32Interop.HWND_TOPMOST, 0, 0, 0, 0, flags);
                 }
@@ -345,8 +362,26 @@ namespace WinBins.Services
 
             try
             {
-                IntPtr trayHwnd = Win32Interop.FindWindowExW(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null);
-                if (trayHwnd == IntPtr.Zero || Win32Interop.IsTaskbarHiddenOrCoveredByFullscreen(trayHwnd))
+                List<IntPtr> allTaskbars = Win32Interop.GetAllTaskbarWindows();
+                if (allTaskbars.Count == 0)
+                {
+                    HideAllOverlays();
+                    return;
+                }
+
+                // Evaluate fullscreen / auto-hide state per taskbar so fullscreen on Monitor 2
+                // only hides indicators on Monitor 2 while keeping Monitor 1 visible.
+                var trayHiddenMap = new Dictionary<IntPtr, bool>(allTaskbars.Count);
+                bool anyTaskbarVisible = false;
+                foreach (IntPtr t in allTaskbars)
+                {
+                    bool hidden = Win32Interop.IsTaskbarHiddenOrCoveredByFullscreen(t);
+                    trayHiddenMap[t] = hidden;
+                    if (!hidden)
+                        anyTaskbarVisible = true;
+                }
+
+                if (!anyTaskbarVisible)
                 {
                     HideAllOverlays();
                     return;
@@ -384,7 +419,7 @@ namespace WinBins.Services
                 }
 
                 var runningByBin = _runningAppsManager.GetRunningAppsForBins(eligibleBins);
-                var activeIdsWithOpenApps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var activeSlotKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 bool needRectRefresh = false;
 
                 foreach (BinGroup bin in eligibleBins)
@@ -392,20 +427,54 @@ namespace WinBins.Services
                     if (!runningByBin.TryGetValue(bin.Id, out List<BinRunningAppSummary> running) || running.Count == 0)
                         continue;
 
-                    if (!_taskbarManager.TryGetBinTaskbarRect(bin.Id, out System.Windows.Rect btnRect) ||
-                        btnRect.Width < 16 || btnRect.Height < 16)
+                    List<TaskbarButtonInstance> instances = _taskbarManager.GetAllBinTaskbarInstances(bin.Id);
+                    if (instances.Count == 0)
                     {
                         needRectRefresh = true;
                         // Keep any existing overlay visible at its last known position during a transient UIA hiccup
-                        if (_overlays.ContainsKey(bin.Id))
+                        foreach (var kv in _overlays)
                         {
-                            activeIdsWithOpenApps.Add(bin.Id);
+                            if (string.Equals(kv.Value.BinId, bin.Id, StringComparison.OrdinalIgnoreCase))
+                            {
+                                bool trayHidden = kv.Value.TrayHwnd != IntPtr.Zero &&
+                                                  trayHiddenMap.TryGetValue(kv.Value.TrayHwnd, out bool h) && h;
+                                activeSlotKeys.Add(kv.Key);
+                                if (trayHidden)
+                                {
+                                    HideSingleOverlay(kv.Value);
+                                }
+                            }
                         }
                         continue;
                     }
 
-                    activeIdsWithOpenApps.Add(bin.Id);
-                    UpdateBinOverlay(bin, running, btnRect);
+                    foreach (TaskbarButtonInstance inst in instances)
+                    {
+                        if (inst.TrayHwnd == IntPtr.Zero || inst.Bounds.Width < 16 || inst.Bounds.Height < 16)
+                        {
+                            needRectRefresh = true;
+                            continue;
+                        }
+
+                        string slotKey = MakeSlotKey(bin.Id, inst.TrayHwnd);
+                        if (!trayHiddenMap.TryGetValue(inst.TrayHwnd, out bool isTrayHidden))
+                        {
+                            isTrayHidden = Win32Interop.IsTaskbarHiddenOrCoveredByFullscreen(inst.TrayHwnd);
+                            trayHiddenMap[inst.TrayHwnd] = isTrayHidden;
+                        }
+
+                        activeSlotKeys.Add(slotKey);
+                        if (isTrayHidden)
+                        {
+                            if (_overlays.TryGetValue(slotKey, out IndicatorSlotWindow existingSlot))
+                            {
+                                HideSingleOverlay(existingSlot);
+                            }
+                            continue;
+                        }
+
+                        UpdateBinOverlay(bin, inst.TrayHwnd, slotKey, running, inst.Bounds);
+                    }
                 }
 
                 if (needRectRefresh)
@@ -418,12 +487,12 @@ namespace WinBins.Services
                     }
                 }
 
-                // Hide or clean up overlays for Bins that no longer have open apps
-                foreach (string id in _overlays.Keys.ToList())
+                // Clean up overlays for Bins/taskbars that no longer have open apps
+                foreach (string key in _overlays.Keys.ToList())
                 {
-                    if (!activeIdsWithOpenApps.Contains(id))
+                    if (!activeSlotKeys.Contains(key))
                     {
-                        DestroyOverlay(id);
+                        DestroyOverlay(key);
                     }
                 }
             }
@@ -432,7 +501,16 @@ namespace WinBins.Services
             }
         }
 
-        private void UpdateBinOverlay(BinGroup bin, List<BinRunningAppSummary> runningApps, System.Windows.Rect btnRect)
+        private static void HideSingleOverlay(IndicatorSlotWindow slot)
+        {
+            if (slot != null && slot.IsShown && slot.Hwnd != IntPtr.Zero && Win32Interop.IsWindow(slot.Hwnd))
+            {
+                Win32Interop.ShowWindow(slot.Hwnd, Win32Interop.SW_HIDE);
+                slot.IsShown = false;
+            }
+        }
+
+        private void UpdateBinOverlay(BinGroup bin, IntPtr trayHwnd, string slotKey, List<BinRunningAppSummary> runningApps, System.Windows.Rect btnRect)
         {
             EnsureWindowClass();
 
@@ -477,7 +555,7 @@ namespace WinBins.Services
             }
             string signature = sigSb.ToString();
 
-            if (!_overlays.TryGetValue(bin.Id, out IndicatorSlotWindow slot) || slot.Hwnd == IntPtr.Zero || !Win32Interop.IsWindow(slot.Hwnd))
+            if (!_overlays.TryGetValue(slotKey, out IndicatorSlotWindow slot) || slot.Hwnd == IntPtr.Zero || !Win32Interop.IsWindow(slot.Hwnd))
             {
                 uint exStyle = Win32Interop.WS_EX_LAYERED |
                                Win32Interop.WS_EX_TRANSPARENT |
@@ -505,9 +583,14 @@ namespace WinBins.Services
                 slot = new IndicatorSlotWindow
                 {
                     BinId = bin.Id,
+                    TrayHwnd = trayHwnd,
                     Hwnd = hwnd
                 };
-                _overlays[bin.Id] = slot;
+                _overlays[slotKey] = slot;
+            }
+            else
+            {
+                slot.TrayHwnd = trayHwnd;
             }
 
             if (!string.Equals(slot.LastSignature, signature, StringComparison.Ordinal))

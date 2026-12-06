@@ -396,5 +396,15 @@
   "dialog.prop.workDirPlaceholder": "Defaults to target folder",
   "dialog.prop.categoryPlaceholder": "e.g. IDEs, Browsers, Docs (leave blank for default)",
   "dialog.deleteBin.title": "Delete \"{0}\"?",
-  "dialog.deleteBin.message": "This removes the Bin from Bins. Your apps, folders, and shortcuts on disk will not be affected."
+  "dialog.deleteBin.message": "This removes the Bin from Bins. Your apps, folders, and shortcuts on disk will not be affected.",
+  "update.updateNow": "Update now",
+  "update.dialogTitle": "Update Available",
+  "update.dialogSummary": "Bins v{0} is ready to install (currently running v{1}).",
+  "update.updateAndRestart": "Update & restart",
+  "update.viewOnGitHub": "View on GitHub",
+  "update.later": "Later",
+  "update.status.downloading": "Downloading Bins v{0}...",
+  "update.status.verifying": "Verifying update package...",
+  "update.status.installing": "Installing update & restarting Bins...",
+  "update.status.failed": "Update failed: {0}"
 }

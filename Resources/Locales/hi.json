@@ -396,5 +396,15 @@
   "dialog.prop.workDirPlaceholder": "डिफ़ॉल्ट रूप से लक्ष्य फ़ोल्डर",
   "dialog.prop.categoryPlaceholder": "जैसे IDEs, Browsers, Docs (डिफ़ॉल्ट के लिए खाली छोड़ें)",
   "dialog.deleteBin.title": "\"{0}\" को हटाएँ?",
-  "dialog.deleteBin.message": "यह बिन को Bins से हटा देगा। डिस्क पर आपके ऐप्स, फ़ोल्डर और शॉर्टकट प्रभावित नहीं होंगे।"
+  "dialog.deleteBin.message": "यह बिन को Bins से हटा देगा। डिस्क पर आपके ऐप्स, फ़ोल्डर और शॉर्टकट प्रभावित नहीं होंगे।",
+  "update.updateNow": "अभी अपडेट करें",
+  "update.dialogTitle": "अपडेट उपलब्ध है",
+  "update.dialogSummary": "Bins v{0} इंस्टॉल करने के लिए तैयार है (वर्तमान में v{1})।",
+  "update.updateAndRestart": "अपडेट और रीस्टार्ट करें",
+  "update.viewOnGitHub": "GitHub पर देखें",
+  "update.later": "बाद में",
+  "update.status.downloading": "Bins v{0} डाउनलोड हो रहा है...",
+  "update.status.verifying": "अपडेट पैकेज की जांच हो रही है...",
+  "update.status.installing": "अपडेट इंस्टॉल हो रहा है और Bins रीस्टार्ट हो रहा है...",
+  "update.status.failed": "अपडेट विफल रहा: {0}"
 }

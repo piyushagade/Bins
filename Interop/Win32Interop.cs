@@ -1056,7 +1056,16 @@ namespace WinBins.Interop
                                     !string.Equals(cls, "XamlExplorerHostIslandWindow", StringComparison.OrdinalIgnoreCase) &&
                                     !string.Equals(cls, "TopLevelWindowForOverflowXamlIsland", StringComparison.OrdinalIgnoreCase))
                                 {
-                                    return true;
+                                    // Only treat fg as covering the taskbar if fg is actually above trayHwnd in Z-order
+                                    // (a maximized window under a popped-up auto-hide taskbar is below trayHwnd).
+                                    IntPtr cur = GetWindow(trayHwnd, GW_HWNDPREV);
+                                    int zGuard = 0;
+                                    while (cur != IntPtr.Zero && zGuard++ < 32)
+                                    {
+                                        if (cur == fg)
+                                            return true;
+                                        cur = GetWindow(cur, GW_HWNDPREV);
+                                    }
                                 }
                             }
                         }
@@ -2424,6 +2433,106 @@ namespace WinBins.Interop
         }
 
         /// <summary>
+        /// Enumerates the primary Windows taskbar (<c>Shell_TrayWnd</c>) followed by all secondary-monitor
+        /// taskbars (<c>Shell_SecondaryTrayWnd</c>).
+        /// </summary>
+        public static List<IntPtr> GetAllTaskbarWindows()
+        {
+            var result = new List<IntPtr>(4);
+            IntPtr primary = FindWindowExW(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null);
+            if (primary != IntPtr.Zero)
+            {
+                result.Add(primary);
+            }
+
+            IntPtr secondary = IntPtr.Zero;
+            int safety = 0;
+            while (safety++ < 32)
+            {
+                secondary = FindWindowExW(IntPtr.Zero, secondary, "Shell_SecondaryTrayWnd", null);
+                if (secondary == IntPtr.Zero)
+                    break;
+                if (!result.Contains(secondary))
+                    result.Add(secondary);
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Returns the taskbar HWND (<c>Shell_TrayWnd</c> or <c>Shell_SecondaryTrayWnd</c>) whose window
+        /// rectangle contains <paramref name="pt"/>, or <see cref="IntPtr.Zero"/> if the point is not on any taskbar.
+        /// </summary>
+        public static IntPtr FindTaskbarWindowAtPoint(POINT pt, out RECT taskbarRect)
+        {
+            taskbarRect = default;
+            List<IntPtr> taskbars = GetAllTaskbarWindows();
+            foreach (IntPtr hwnd in taskbars)
+            {
+                if (!IsWindowVisible(hwnd))
+                    continue;
+                if (GetWindowRect(hwnd, out RECT r) &&
+                    pt.X >= r.Left && pt.X <= r.Right &&
+                    pt.Y >= r.Top && pt.Y <= r.Bottom)
+                {
+                    taskbarRect = r;
+                    return hwnd;
+                }
+            }
+            return IntPtr.Zero;
+        }
+
+        /// <summary>
+        /// Shrinks <paramref name="workingArea"/> to exclude the visible taskbar at <paramref name="anchorPx"/>
+        /// (including when Windows "Automatically hide the taskbar" is enabled, where WorkingArea equals Bounds).
+        /// </summary>
+        public static System.Drawing.Rectangle GetEffectiveWorkArea(
+            System.Drawing.Point anchorPx,
+            System.Drawing.Rectangle workingArea,
+            System.Drawing.Rectangle bounds)
+        {
+            var pt = new POINT { X = anchorPx.X, Y = anchorPx.Y };
+            if (FindTaskbarWindowAtPoint(pt, out RECT tbRect) == IntPtr.Zero)
+                return workingArea;
+
+            int left = workingArea.Left;
+            int top = workingArea.Top;
+            int right = workingArea.Right;
+            int bottom = workingArea.Bottom;
+
+            int tbW = tbRect.Right - tbRect.Left;
+            int tbH = tbRect.Bottom - tbRect.Top;
+
+            if (tbH > 0 && tbW > tbH)
+            {
+                if (tbRect.Top <= bounds.Top + 4 && tbRect.Bottom < bounds.Top + bounds.Height / 2)
+                {
+                    top = Math.Max(top, tbRect.Bottom);
+                }
+                else if (tbRect.Bottom >= bounds.Bottom - 4 && tbRect.Top > bounds.Top + bounds.Height / 2)
+                {
+                    bottom = Math.Min(bottom, tbRect.Top);
+                }
+            }
+            else if (tbW > 0 && tbH > tbW)
+            {
+                if (tbRect.Left <= bounds.Left + 4 && tbRect.Right < bounds.Left + bounds.Width / 2)
+                {
+                    left = Math.Max(left, tbRect.Right);
+                }
+                else if (tbRect.Right >= bounds.Right - 4 && tbRect.Left > bounds.Left + bounds.Width / 2)
+                {
+                    right = Math.Min(right, tbRect.Left);
+                }
+            }
+
+            if (right <= left || bottom <= top)
+                return workingArea;
+
+            return System.Drawing.Rectangle.FromLTRB(left, top, right, bottom);
+        }
+
+        /// <summary>
         /// Immediately hides and dismisses any active Windows Taskbar hover preview popup (TaskListThumbnailWnd)
         /// as well as Windows 11 XAML taskbar text tooltips (e.g. PopupHost / XamlExplorerHostIslandWindow / tooltips_class32)
         /// near the hovered Bin button so native button title tooltips never overlap Bins' hover UI.
@@ -2447,9 +2556,20 @@ namespace WinBins.Interop
                 }
             }
 
-            IntPtr trayHwnd = FindWindowExW(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null);
-            if (trayHwnd == IntPtr.Zero)
+            List<IntPtr> taskbars = GetAllTaskbarWindows();
+            if (taskbars.Count == 0)
                 return dismissedAny;
+
+            IntPtr trayHwnd = taskbars[0];
+            if (anchorPx.HasValue)
+            {
+                var pt = new POINT { X = anchorPx.Value.X, Y = anchorPx.Value.Y };
+                IntPtr matched = FindTaskbarWindowAtPoint(pt, out _);
+                if (matched != IntPtr.Zero)
+                {
+                    trayHwnd = matched;
+                }
+            }
 
             GetWindowThreadProcessId(trayHwnd, out uint trayPid);
             if (trayPid == 0)
