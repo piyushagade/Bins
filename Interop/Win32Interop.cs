@@ -1054,7 +1054,8 @@ namespace WinBins.Interop
                                     !string.Equals(cls, "Shell_SecondaryTrayWnd", StringComparison.OrdinalIgnoreCase) &&
                                     !string.Equals(cls, "Windows.UI.Core.CoreWindow", StringComparison.OrdinalIgnoreCase) &&
                                     !string.Equals(cls, "XamlExplorerHostIslandWindow", StringComparison.OrdinalIgnoreCase) &&
-                                    !string.Equals(cls, "TopLevelWindowForOverflowXamlIsland", StringComparison.OrdinalIgnoreCase))
+                                    !string.Equals(cls, "TopLevelWindowForOverflowXamlIsland", StringComparison.OrdinalIgnoreCase) &&
+                                    !IsWindowsShellExperienceProcess(fg))
                                 {
                                     // Only treat fg as covering the taskbar if fg is actually above trayHwnd in Z-order
                                     // (a maximized window under a popped-up auto-hide taskbar is below trayHwnd).
@@ -1074,6 +1075,28 @@ namespace WinBins.Interop
             }
 
             return false;
+        }
+
+        private static bool IsWindowsShellExperienceProcess(IntPtr hwnd)
+        {
+            try
+            {
+                GetWindowThreadProcessId(hwnd, out uint pid);
+                if (pid == 0)
+                    return false;
+                using (var proc = System.Diagnostics.Process.GetProcessById((int)pid))
+                {
+                    string name = proc.ProcessName;
+                    return string.Equals(name, "StartMenuExperienceHost", StringComparison.OrdinalIgnoreCase) ||
+                           string.Equals(name, "SearchHost", StringComparison.OrdinalIgnoreCase) ||
+                           string.Equals(name, "ShellExperienceHost", StringComparison.OrdinalIgnoreCase) ||
+                           string.Equals(name, "ShellHost", StringComparison.OrdinalIgnoreCase);
+                }
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         [DllImport("gdi32.dll")]
@@ -2811,6 +2834,77 @@ namespace WinBins.Interop
             }
             catch
             {
+            }
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool PrintWindow(IntPtr hwnd, IntPtr hdcBlt, uint nFlags);
+
+        public static System.Windows.Media.Imaging.BitmapSource TryCaptureWindowThumbnailBitmapSource(
+            IntPtr hwnd,
+            int targetWidth,
+            int targetHeight)
+        {
+            if (hwnd == IntPtr.Zero || !IsWindow(hwnd) || IsIconic(hwnd) || targetWidth <= 0 || targetHeight <= 0)
+                return null;
+
+            if (!GetWindowRect(hwnd, out RECT rect))
+                return null;
+
+            int srcW = rect.Right - rect.Left;
+            int srcH = rect.Bottom - rect.Top;
+            if (srcW <= 4 || srcH <= 4)
+                return null;
+
+            try
+            {
+                using (var srcBmp = new System.Drawing.Bitmap(srcW, srcH, System.Drawing.Imaging.PixelFormat.Format32bppPArgb))
+                {
+                    using (var gSrc = System.Drawing.Graphics.FromImage(srcBmp))
+                    {
+                        IntPtr hdc = gSrc.GetHdc();
+                        try
+                        {
+                            if (!PrintWindow(hwnd, hdc, 2 /* PW_RENDERFULLCONTENT */))
+                                return null;
+                        }
+                        finally
+                        {
+                            gSrc.ReleaseHdc(hdc);
+                        }
+                    }
+
+                    using (var scaled = new System.Drawing.Bitmap(targetWidth, targetHeight, System.Drawing.Imaging.PixelFormat.Format32bppPArgb))
+                    {
+                        using (var gDst = System.Drawing.Graphics.FromImage(scaled))
+                        {
+                            gDst.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                            gDst.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
+                            gDst.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+                            gDst.DrawImage(srcBmp, 0, 0, targetWidth, targetHeight);
+                        }
+
+                        IntPtr hBitmap = scaled.GetHbitmap();
+                        try
+                        {
+                            var bmpSource = System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(
+                                hBitmap,
+                                IntPtr.Zero,
+                                System.Windows.Int32Rect.Empty,
+                                System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
+                            bmpSource.Freeze();
+                            return bmpSource;
+                        }
+                        finally
+                        {
+                            DeleteObject(hBitmap);
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                return null;
             }
         }
 

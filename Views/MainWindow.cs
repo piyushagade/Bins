@@ -172,13 +172,28 @@ namespace WinBins.Views
         private TextBlock _backdropMicaText;
         private Border _backdropSolidBtn;
         private TextBlock _backdropSolidText;
+        private Border _opacityCard;
         private Slider _opacitySlider;
         private TextBlock _opacityValueText;
         private readonly List<Tuple<int, Border, TextBlock>> _tileIconSizeButtons = new List<Tuple<int, Border, TextBlock>>();
         private CheckBox _explorerContextMenuToggle;
-        private CheckBox _liveWindowThumbnailsToggle;
+        private Border _peekStyleCard;
+        private Border _peekListBtn;
+        private TextBlock _peekListText;
+        private Border _peekCardsBtn;
+        private TextBlock _peekCardsText;
+        private Border _peekSplitBtn;
+        private TextBlock _peekSplitText;
+        private Border _hoverDelayCard;
+        private Slider _hoverDelaySlider;
+        private TextBlock _hoverDelayValueText;
         private WrapPanel _profilesWrapPanel;
-        private CheckBox _hoverToOpenToggle;
+        private Border _hoverActionOffBtn;
+        private TextBlock _hoverActionOffText;
+        private Border _hoverActionPeekBtn;
+        private TextBlock _hoverActionPeekText;
+        private Border _hoverActionFlyoutBtn;
+        private TextBlock _hoverActionFlyoutText;
         private Button _globalSearchHotkeyBtn;
         private TextBlock _globalSearchHotkeyLabel;
         private Button _clearGlobalSearchHotkeyBtn;
@@ -615,6 +630,11 @@ namespace WinBins.Views
                         _opacitySlider.Value = _configService.Current.FlyoutOpacityPercent;
                         _opacitySlider.IsEnabled = backdrop != BinBackdropStyle.Mica;
                     }
+                    if (_opacityCard != null)
+                    {
+                        _opacityCard.IsEnabled = backdrop != BinBackdropStyle.Mica;
+                        _opacityCard.Opacity = backdrop != BinBackdropStyle.Mica ? 1.0 : 0.45;
+                    }
                     if (_opacityValueText != null)
                     {
                         _opacityValueText.Text = backdrop == BinBackdropStyle.Mica
@@ -627,11 +647,13 @@ namespace WinBins.Views
                     }
                     if (_explorerContextMenuToggle != null)
                         _explorerContextMenuToggle.IsChecked = _configService.Current.ExplorerContextMenuEnabled;
-                    if (_liveWindowThumbnailsToggle != null)
-                        _liveWindowThumbnailsToggle.IsChecked = _configService.Current.ShowLiveWindowThumbnails;
                     RebuildProfilesPanel();
-                    if (_hoverToOpenToggle != null)
-                        _hoverToOpenToggle.IsChecked = _configService.Current.HoverToOpenFlyout;
+                    SyncHoverActionSegmentVisuals();
+                    SyncPeekStyleSegmentVisuals();
+                    if (_hoverDelaySlider != null)
+                        _hoverDelaySlider.Value = Math.Max(100, Math.Min(800, _configService.Current.HoverOpenDelayMs));
+                    if (_hoverDelayValueText != null)
+                        _hoverDelayValueText.Text = $"{Math.Max(100, Math.Min(800, _configService.Current.HoverOpenDelayMs))} ms";
                     if (_stashEnabledToggle != null)
                         _stashEnabledToggle.IsChecked = _configService.Current.StashEnabled;
                     if (_stashPlacementCombo != null)
@@ -2730,11 +2752,12 @@ namespace WinBins.Views
             };
             opacityControl.Children.Add(_opacitySlider);
             opacityControl.Children.Add(_opacityValueText);
-            panel.Children.Add(CreateSettingsCard(
+            _opacityCard = CreateSettingsCard(
                 "\uE706",
                 L.T("settings.opacity.title"),
                 L.T("settings.opacity.desc"),
-                opacityControl));
+                opacityControl);
+            panel.Children.Add(_opacityCard);
 
             // Tile Icon Size Selector
             _tileIconSizeButtons.Clear();
@@ -2764,23 +2787,84 @@ namespace WinBins.Views
             // --- TASKBAR & FLYOUTS ---
             panel.Children.Add(CreateSettingsSectionHeader(L.T("settings.section.taskbarFlyouts")));
 
-            _hoverToOpenToggle = FluentTheme.CreateToggleCheckBox(null, false);
-            _hoverToOpenToggle.Checked += GlobalSetting_Changed;
-            _hoverToOpenToggle.Unchecked += GlobalSetting_Changed;
+            var hoverActionTrack = new Border
+            {
+                Background = FluentTheme.SegmentedTrackBg,
+                BorderBrush = FluentTheme.SurfaceStroke,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(2)
+            };
+            var hoverActionRow = new StackPanel { Orientation = Orientation.Horizontal };
+            _hoverActionOffBtn = CreateSegmentOption(null, L.T("settings.hoverAction.off"), out _hoverActionOffText, () => SetTaskbarHoverAction(0));
+            _hoverActionPeekBtn = CreateSegmentOption(null, L.T("settings.hoverAction.peek"), out _hoverActionPeekText, () => SetTaskbarHoverAction(1));
+            _hoverActionFlyoutBtn = CreateSegmentOption(null, L.T("settings.hoverAction.flyout"), out _hoverActionFlyoutText, () => SetTaskbarHoverAction(2));
+            hoverActionRow.Children.Add(_hoverActionOffBtn);
+            hoverActionRow.Children.Add(_hoverActionPeekBtn);
+            hoverActionRow.Children.Add(_hoverActionFlyoutBtn);
+            hoverActionTrack.Child = hoverActionRow;
             panel.Children.Add(CreateSettingsCard(
                 "\uE8B0",
-                L.T("settings.hoverOpen.title"),
-                L.T("settings.hoverOpen.desc"),
-                _hoverToOpenToggle));
+                L.T("settings.hoverAction.title"),
+                L.T("settings.hoverAction.desc"),
+                hoverActionTrack));
 
-            _liveWindowThumbnailsToggle = FluentTheme.CreateToggleCheckBox(null, true);
-            _liveWindowThumbnailsToggle.Checked += GlobalSetting_Changed;
-            _liveWindowThumbnailsToggle.Unchecked += GlobalSetting_Changed;
-            panel.Children.Add(CreateSettingsCard(
+            // Peek style (List | Cards | Split)
+            var peekStyleTrack = new Border
+            {
+                Background = FluentTheme.SegmentedTrackBg,
+                BorderBrush = FluentTheme.SurfaceStroke,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(2)
+            };
+            var peekStyleRow = new StackPanel { Orientation = Orientation.Horizontal };
+            _peekListBtn = CreateSegmentOption(null, L.T("settings.peekStyle.list"), out _peekListText, () => SetPeekStyle(BinPeekStyle.List));
+            _peekCardsBtn = CreateSegmentOption(null, L.T("settings.peekStyle.cards"), out _peekCardsText, () => SetPeekStyle(BinPeekStyle.Cards));
+            _peekSplitBtn = CreateSegmentOption(null, L.T("settings.peekStyle.split"), out _peekSplitText, () => SetPeekStyle(BinPeekStyle.Split));
+            peekStyleRow.Children.Add(_peekListBtn);
+            peekStyleRow.Children.Add(_peekCardsBtn);
+            peekStyleRow.Children.Add(_peekSplitBtn);
+            peekStyleTrack.Child = peekStyleRow;
+            _peekStyleCard = CreateSettingsCard(
                 "\uE7FB",
-                L.T("settings.thumbnails.title"),
-                L.T("settings.thumbnails.desc"),
-                _liveWindowThumbnailsToggle));
+                L.T("settings.peekStyle.title"),
+                L.T("settings.peekStyle.desc"),
+                peekStyleTrack);
+            panel.Children.Add(_peekStyleCard);
+
+            // Hover delay slider (100–800 ms)
+            var hoverDelayControl = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            _hoverDelaySlider = FluentTheme.CreateSlider(100, 800, 280, 20);
+            _hoverDelaySlider.Width = 140;
+            _hoverDelaySlider.ValueChanged += (_, __) =>
+            {
+                if (_updatingUi || _configService.Current == null)
+                    return;
+                int ms = (int)(Math.Round(_hoverDelaySlider.Value / 20.0) * 20);
+                ms = Math.Max(100, Math.Min(800, ms));
+                _configService.Current.HoverOpenDelayMs = ms;
+                if (_hoverDelayValueText != null) _hoverDelayValueText.Text = $"{ms} ms";
+                _configService.Save(notify: false);
+            };
+            _hoverDelayValueText = new TextBlock
+            {
+                Text = "280 ms",
+                FontSize = 12.5,
+                Foreground = FluentTheme.TextSecondary,
+                Width = 48,
+                TextAlignment = TextAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(8, 0, 0, 0)
+            };
+            hoverDelayControl.Children.Add(_hoverDelaySlider);
+            hoverDelayControl.Children.Add(_hoverDelayValueText);
+            _hoverDelayCard = CreateSettingsCard(
+                "\uE916",
+                L.T("settings.hoverDelay.title"),
+                L.T("settings.hoverDelay.desc"),
+                hoverDelayControl);
+            panel.Children.Add(_hoverDelayCard);
 
             _closeOnLaunchToggle = FluentTheme.CreateToggleCheckBox(null, true);
             _closeOnLaunchToggle.Checked += GlobalSetting_Changed;
@@ -3173,6 +3257,78 @@ namespace WinBins.Views
 
             card.Child = grid;
             return card;
+        }
+
+        private void SetTaskbarHoverAction(int mode)
+        {
+            if (_configService.Current == null)
+                return;
+
+            _configService.Current.HoverToOpenFlyout = mode == 2;
+            _configService.Current.ShowRunningPeekOnHover = mode == 1;
+            _configService.Save(notify: false);
+            SyncHoverActionSegmentVisuals();
+        }
+
+        private void SyncHoverActionSegmentVisuals()
+        {
+            if (_configService.Current == null)
+                return;
+
+            int mode = _configService.Current.HoverToOpenFlyout
+                ? 2
+                : (_configService.Current.ShowRunningPeekOnHover ? 1 : 0);
+
+            if (_hoverActionOffBtn != null && _hoverActionOffText != null)
+                ApplySegmentVisual(_hoverActionOffBtn, _hoverActionOffText, mode == 0);
+            if (_hoverActionPeekBtn != null && _hoverActionPeekText != null)
+                ApplySegmentVisual(_hoverActionPeekBtn, _hoverActionPeekText, mode == 1);
+            if (_hoverActionFlyoutBtn != null && _hoverActionFlyoutText != null)
+                ApplySegmentVisual(_hoverActionFlyoutBtn, _hoverActionFlyoutText, mode == 2);
+
+            UpdateHoverDependentControlsEnabled(mode);
+        }
+
+        private void SetPeekStyle(BinPeekStyle style)
+        {
+            if (_configService.Current == null)
+                return;
+
+            _configService.Current.PeekStyle = style;
+            _configService.Current.ShowLiveWindowThumbnails = style != BinPeekStyle.List;
+            _configService.Save(notify: false);
+            SyncPeekStyleSegmentVisuals();
+        }
+
+        private void SyncPeekStyleSegmentVisuals()
+        {
+            if (_configService.Current == null)
+                return;
+
+            BinPeekStyle style = _configService.Current.PeekStyle;
+            if (_peekListBtn != null && _peekListText != null)
+                ApplySegmentVisual(_peekListBtn, _peekListText, style == BinPeekStyle.List);
+            if (_peekCardsBtn != null && _peekCardsText != null)
+                ApplySegmentVisual(_peekCardsBtn, _peekCardsText, style == BinPeekStyle.Cards);
+            if (_peekSplitBtn != null && _peekSplitText != null)
+                ApplySegmentVisual(_peekSplitBtn, _peekSplitText, style == BinPeekStyle.Split);
+        }
+
+        private void UpdateHoverDependentControlsEnabled(int hoverMode)
+        {
+            bool peekEnabled = hoverMode == 1;
+            if (_peekStyleCard != null)
+            {
+                _peekStyleCard.IsEnabled = peekEnabled;
+                _peekStyleCard.Opacity = peekEnabled ? 1.0 : 0.45;
+            }
+
+            bool anyHover = hoverMode != 0;
+            if (_hoverDelayCard != null)
+            {
+                _hoverDelayCard.IsEnabled = anyHover;
+                _hoverDelayCard.Opacity = anyHover ? 1.0 : 0.45;
+            }
         }
 
         private void UpdateStashDependentControlsEnabled(bool stashEnabled)
@@ -7147,16 +7303,6 @@ namespace WinBins.Views
         {
             if (_updatingUi || _configService.Current == null)
                 return;
-
-            if (_hoverToOpenToggle != null)
-            {
-                _configService.Current.HoverToOpenFlyout = _hoverToOpenToggle.IsChecked == true;
-            }
-
-            if (_liveWindowThumbnailsToggle != null)
-            {
-                _configService.Current.ShowLiveWindowThumbnails = _liveWindowThumbnailsToggle.IsChecked == true;
-            }
 
             if (_explorerContextMenuToggle != null)
             {

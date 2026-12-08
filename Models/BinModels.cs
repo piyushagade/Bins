@@ -21,6 +21,13 @@ namespace WinBins.Models
         Solid = 2
     }
 
+    public enum BinPeekStyle
+    {
+        List = 0,
+        Cards = 1,
+        Split = 2
+    }
+
     public enum BinFlyoutDensity
     {
         Compact = 0,
@@ -143,7 +150,7 @@ namespace WinBins.Models
         public List<BinGroup> Bins { get; set; } = new List<BinGroup>();
 
         [DataMember(Order = 2)]
-        public bool LaunchAtStartup { get; set; } = false;
+        public bool LaunchAtStartup { get; set; } = true;
 
         [DataMember(Order = 3)]
         public bool ClosePopupOnLaunch { get; set; } = true;
@@ -155,7 +162,7 @@ namespace WinBins.Models
         public bool HidePinToTaskbarPrompt { get; set; } = false;
 
         [DataMember(Order = 6)]
-        public bool HideRunningAppsOnTaskbar { get; set; } = false;
+        public bool HideRunningAppsOnTaskbar { get; set; } = true;
 
         [DataMember(Order = 7)]
         public bool HoverToOpenFlyout { get; set; } = false;
@@ -164,7 +171,7 @@ namespace WinBins.Models
         public int HoverOpenDelayMs { get; set; } = 280;
 
         [DataMember(Order = 9)]
-        public BinThemeMode ThemeMode { get; set; } = BinThemeMode.Dark;
+        public BinThemeMode ThemeMode { get; set; } = BinThemeMode.System;
 
         [DataMember(Order = 10)]
         public bool UseAcrylicFlyout { get; set; } = true;
@@ -254,7 +261,7 @@ namespace WinBins.Models
         public bool ManagerWindowMaximized { get; set; } = false;
 
         [DataMember(Order = 39)]
-        public string LanguageCode { get; set; } = "en";
+        public string LanguageCode { get; set; } = "auto";
 
         [DataMember(Order = 40)]
         public bool HasSelectedLanguage { get; set; } = false;
@@ -271,6 +278,12 @@ namespace WinBins.Models
         [DataMember(Order = 44)]
         public bool StashClearOnDragOut { get; set; } = true;
 
+        [DataMember(Order = 45)]
+        public bool ShowRunningPeekOnHover { get; set; } = true;
+
+        [DataMember(Order = 46)]
+        public BinPeekStyle PeekStyle { get; set; } = BinPeekStyle.Split;
+
         public AppConfig()
         {
             SetFieldDefaults();
@@ -285,14 +298,14 @@ namespace WinBins.Models
         private void SetFieldDefaults()
         {
             Bins = new List<BinGroup>();
-            LaunchAtStartup = false;
+            LaunchAtStartup = true;
             ClosePopupOnLaunch = true;
             MinimizeToTrayOnClose = true;
             HidePinToTaskbarPrompt = false;
-            HideRunningAppsOnTaskbar = false;
+            HideRunningAppsOnTaskbar = true;
             HoverToOpenFlyout = false;
             HoverOpenDelayMs = 280;
-            ThemeMode = BinThemeMode.Dark;
+            ThemeMode = BinThemeMode.System;
             UseAcrylicFlyout = true;
             GlobalSearchHotkey = "Ctrl+Alt+Space";
             FlyoutBackdrop = BinBackdropStyle.Acrylic;
@@ -321,12 +334,14 @@ namespace WinBins.Models
             StashEnabled = true;
             StashPlacement = StashTaskbarPlacement.Left;
             StashClearOnDragOut = true;
+            ShowRunningPeekOnHover = true;
+            PeekStyle = BinPeekStyle.Split;
             ManagerWindowLeft = null;
             ManagerWindowTop = null;
             ManagerWindowWidth = null;
             ManagerWindowHeight = null;
             ManagerWindowMaximized = false;
-            LanguageCode = "en";
+            LanguageCode = "auto";
             HasSelectedLanguage = false;
         }
 

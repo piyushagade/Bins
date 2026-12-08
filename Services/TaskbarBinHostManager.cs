@@ -724,11 +724,10 @@ namespace WinBins.Services
 
             if (!_hoverFiredForCurrentStay)
             {
+                int hoverDelay = Math.Max(100, _configService.Current?.HoverOpenDelayMs ?? 280);
                 int thresholdMs = isDragHoverCandidate
                     ? 340
-                    : (popupOpen
-                        ? 150
-                        : (hoverEnabled ? Math.Max(120, _configService.Current?.HoverOpenDelayMs ?? 280) : 260));
+                    : (popupOpen ? 150 : hoverDelay);
 
                 if (Math.Abs(Environment.TickCount - _hoverEnterTick) >= thresholdMs)
                 {
@@ -750,7 +749,7 @@ namespace WinBins.Services
                             Win32Interop.DismissTaskbarThumbnailWindows(anchorPt, cancelTrayHoverTooltip: true);
                             BinTaskbarHoverTriggered?.Invoke(bin, anchorPt, isDragHoverCandidate);
                         }
-                        else if (!leftDown)
+                        else if (!leftDown && (_configService.Current?.ShowRunningPeekOnHover ?? true))
                         {
                             BinTaskbarPeekTriggered?.Invoke(bin, anchorPt);
                         }

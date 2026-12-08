@@ -355,6 +355,8 @@ namespace WinBins
 
             _taskbarManager.BinTaskbarPeekTriggered += (bin, anchorPt) =>
             {
+                if (!(_configService.Current?.ShowRunningPeekOnHover ?? true))
+                    return;
                 if (_popupWindow.IsVisible || (_omniSearchWindow != null && _omniSearchWindow.IsVisible))
                     return;
 

@@ -180,8 +180,10 @@ namespace WinBins.Views
                 SetThemeBrush(WindowBg, "#F3F3F3");
                 SetThemeBrush(SidebarBg, "#F3F3F3");
                 SetThemeBrush(LayerBg, "#FBFBFB");
-                // In Acrylic/Mica modes, keep WPF surface nearly transparent so DWM/AccentPolicy drives true translucency
-                SetThemeBrush(PopupBg, backdrop == BinBackdropStyle.Solid ? $"#{solidAlpha:X2}F6F6F6" : "#01FFFFFF");
+                string lightPopupHex = backdrop == BinBackdropStyle.Mica
+                    ? "#01FFFFFF"
+                    : $"#{solidAlpha:X2}F6F6F6";
+                SetThemeBrush(PopupBg, lightPopupHex);
                 SetThemeBrush(FlyoutBg, "#F9F9F9");
 
                 SetThemeBrush(CardBg, "#B8FFFFFF");
@@ -215,7 +217,10 @@ namespace WinBins.Views
                 SetThemeBrush(WindowBg, "#202020");
                 SetThemeBrush(SidebarBg, "#202020");
                 SetThemeBrush(LayerBg, "#272727");
-                SetThemeBrush(PopupBg, backdrop == BinBackdropStyle.Solid ? $"#{solidAlpha:X2}242424" : "#01000000");
+                string darkPopupHex = backdrop == BinBackdropStyle.Mica
+                    ? "#01000000"
+                    : $"#{solidAlpha:X2}242424";
+                SetThemeBrush(PopupBg, darkPopupHex);
                 SetThemeBrush(FlyoutBg, "#2C2C2C");
 
                 SetThemeBrush(CardBg, "#0DFFFFFF");

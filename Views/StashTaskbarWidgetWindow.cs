@@ -35,9 +35,12 @@ namespace WinBins.Views
         private readonly DispatcherTimer _layoutTimer;
         private readonly DispatcherTimer _zOrderTimer;
         private readonly Win32Interop.WinEventDelegate _fgWinEventDelegate;
+        private readonly Win32Interop.WinEventDelegate _trayReorderWinEventDelegate;
         private IntPtr _fgHook = IntPtr.Zero;
+        private IntPtr _trayReorderHook = IntPtr.Zero;
         private IntPtr _hwnd = IntPtr.Zero;
         private IntPtr _cachedTrayHwnd = IntPtr.Zero;
+        private uint _cachedTrayPid;
         private readonly uint _selfPid = (uint)Process.GetCurrentProcess().Id;
         private int _cachedWidgetsRightPx;
         private int _lastWidgetsQueryTick;
@@ -196,6 +199,7 @@ namespace WinBins.Views
             Drop += OnDropFiles;
 
             _fgWinEventDelegate = OnForegroundChanged;
+            _trayReorderWinEventDelegate = OnTrayZOrderChanged;
             try
             {
                 _fgHook = Win32Interop.SetWinEventHook(
@@ -211,6 +215,7 @@ namespace WinBins.Views
             {
                 _fgHook = IntPtr.Zero;
             }
+            EnsureTrayReorderHook();
 
             _zOrderTimer = new DispatcherTimer(DispatcherPriority.Input, Dispatcher)
             {
@@ -484,7 +489,85 @@ namespace WinBins.Views
             if (_disposed || !IsVisible)
                 return;
 
-            Dispatcher.BeginInvoke(new Action(EnsureAboveTaskbar));
+            ReassertTopmost();
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+            {
+                if (!_disposed && IsVisible)
+                    EnsureAboveTaskbar();
+            }));
+            Task.Delay(140).ContinueWith(_ =>
+            {
+                if (!_disposed)
+                    Dispatcher.BeginInvoke(new Action(EnsureAboveTaskbar));
+            });
+        }
+
+        private void OnTrayZOrderChanged(
+            IntPtr hWinEventHook,
+            uint eventType,
+            IntPtr hwnd,
+            int idObject,
+            int idChild,
+            uint dwEventThread,
+            uint dwmsEventTime)
+        {
+            if (_disposed || !IsVisible)
+                return;
+
+            EnsureAboveTaskbar();
+        }
+
+        private void EnsureTrayReorderHook(IntPtr knownTrayHwnd = default)
+        {
+            IntPtr trayHwnd = knownTrayHwnd != IntPtr.Zero
+                ? knownTrayHwnd
+                : Win32Interop.FindWindowExW(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null);
+            if (trayHwnd == IntPtr.Zero)
+                return;
+
+            Win32Interop.GetWindowThreadProcessId(trayHwnd, out uint trayPid);
+            if (trayPid == 0)
+                return;
+
+            _cachedTrayHwnd = trayHwnd;
+            if (_trayReorderHook != IntPtr.Zero && _cachedTrayPid == trayPid)
+                return;
+
+            if (_trayReorderHook != IntPtr.Zero)
+            {
+                try { Win32Interop.UnhookWinEvent(_trayReorderHook); } catch { }
+                _trayReorderHook = IntPtr.Zero;
+            }
+
+            _cachedTrayPid = trayPid;
+            try
+            {
+                _trayReorderHook = Win32Interop.SetWinEventHook(
+                    Win32Interop.EVENT_OBJECT_REORDER,
+                    Win32Interop.EVENT_OBJECT_REORDER,
+                    IntPtr.Zero,
+                    _trayReorderWinEventDelegate,
+                    trayPid,
+                    0,
+                    Win32Interop.WINEVENT_OUTOFCONTEXT | Win32Interop.WINEVENT_SKIPOWNPROCESS);
+            }
+            catch
+            {
+                _trayReorderHook = IntPtr.Zero;
+            }
+        }
+
+        private void ReassertTopmost(bool forceCycle = false)
+        {
+            if (_disposed || !IsVisible || _hwnd == IntPtr.Zero || !Win32Interop.IsWindow(_hwnd))
+                return;
+
+            const uint flags = Win32Interop.SWP_NOSIZE | Win32Interop.SWP_NOMOVE | Win32Interop.SWP_NOACTIVATE | 0x0200;
+            if (forceCycle)
+            {
+                Win32Interop.SetWindowPos(_hwnd, new IntPtr(-2) /* HWND_NOTOPMOST */, 0, 0, 0, 0, flags);
+            }
+            Win32Interop.SetWindowPos(_hwnd, Win32Interop.HWND_TOPMOST, 0, 0, 0, 0, flags);
         }
 
         private void EnsureAboveTaskbar()
@@ -494,12 +577,16 @@ namespace WinBins.Views
 
             IntPtr trayHwnd = _cachedTrayHwnd;
             if (trayHwnd == IntPtr.Zero || !Win32Interop.IsWindow(trayHwnd))
-                return;
+            {
+                trayHwnd = Win32Interop.FindWindowExW(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null);
+                if (trayHwnd == IntPtr.Zero)
+                    return;
+                EnsureTrayReorderHook(trayHwnd);
+            }
 
             if (IsWindowBelowTarget(_hwnd, trayHwnd))
             {
-                const uint flags = Win32Interop.SWP_NOSIZE | Win32Interop.SWP_NOMOVE | Win32Interop.SWP_NOACTIVATE | 0x0200;
-                Win32Interop.SetWindowPos(_hwnd, Win32Interop.HWND_TOPMOST, 0, 0, 0, 0, flags);
+                ReassertTopmost(forceCycle: true);
             }
         }
 
@@ -507,7 +594,7 @@ namespace WinBins.Views
         {
             IntPtr cur = Win32Interop.GetWindow(hwnd, Win32Interop.GW_HWNDPREV);
             int guard = 0;
-            while (cur != IntPtr.Zero && guard++ < 24)
+            while (cur != IntPtr.Zero && guard++ < 128)
             {
                 if (cur == targetHwnd)
                     return true;
@@ -647,6 +734,11 @@ namespace WinBins.Views
             {
                 try { Win32Interop.UnhookWinEvent(_fgHook); } catch { }
                 _fgHook = IntPtr.Zero;
+            }
+            if (_trayReorderHook != IntPtr.Zero)
+            {
+                try { Win32Interop.UnhookWinEvent(_trayReorderHook); } catch { }
+                _trayReorderHook = IntPtr.Zero;
             }
         }
     }

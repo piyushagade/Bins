@@ -397,7 +397,7 @@ namespace WinBins.Services
             {
                 ClosePopupOnLaunch = true,
                 MinimizeToTrayOnClose = true,
-                LaunchAtStartup = false
+                LaunchAtStartup = true
             };
 
             var essentialsBin = new BinGroup

@@ -33,6 +33,7 @@ namespace WinBins.Services
             public string FullExePath;
             public string ExeFileName;
             public string PackagePrefix;
+            public string FolderFullPath;
             public bool IsExplorerExe;
         }
 
@@ -101,9 +102,44 @@ namespace WinBins.Services
         private bool _rWinHeld;
         private bool _altHeld;
         private IntPtr _lastNotifiedFgHwnd = IntPtr.Zero;
+        private string _pendingBinFolderLaunchPath;
+        private int _pendingBinFolderLaunchTick;
         private bool _disposed;
 
         public event Action RunningStateChanged;
+
+        public void NotifyFolderLaunchedFromBin(BinGroup bin, BinItem item)
+        {
+            if (_disposed || bin == null || !bin.HideRunningAppsOnTaskbar || item == null)
+                return;
+
+            ResolvedTargetExe resolved = ResolveItemExecutableTarget(item);
+            if (resolved == null || string.IsNullOrWhiteSpace(resolved.FolderFullPath))
+                return;
+
+            _pendingBinFolderLaunchPath = resolved.FolderFullPath;
+            _pendingBinFolderLaunchTick = Environment.TickCount;
+
+            // Follow up shortly after launch so Shell.Application.Windows() LocationURL is confirmed
+            // without waiting for the 3-second poll timer.
+            ScheduleOneShotSync(220);
+            ScheduleOneShotSync(520);
+        }
+
+        private void ScheduleOneShotSync(int delayMs)
+        {
+            var timer = new DispatcherTimer(DispatcherPriority.Normal, _dispatcher)
+            {
+                Interval = TimeSpan.FromMilliseconds(delayMs)
+            };
+            timer.Tick += (_, __) =>
+            {
+                timer.Stop();
+                if (!_disposed)
+                    SyncRunningWindows();
+            };
+            timer.Start();
+        }
 
         public RunningAppsTaskbarManager(ConfigService configService, Dispatcher dispatcher)
         {
@@ -454,6 +490,30 @@ namespace WinBins.Services
                     ScheduleSwitcherEndCheck();
                     return;
                 }
+
+                // Zero-delay pre-hide when a folder was just launched from a Bin:
+                // Explorer creates & shows CabinetWClass before Shell.Application populates LocationURL.
+                if (!string.IsNullOrEmpty(_pendingBinFolderLaunchPath) &&
+                    Math.Abs(Environment.TickCount - _pendingBinFolderLaunchTick) < 2500 &&
+                    !_hiddenHwnds.Contains(hwnd))
+                {
+                    string cls = Win32Interop.GetWindowClassNameSafe(hwnd);
+                    if (string.Equals(cls, "CabinetWClass", StringComparison.OrdinalIgnoreCase) &&
+                        (_taskbarList != null || EnsureTaskbarListReady(out _)))
+                    {
+                        try
+                        {
+                            if (_taskbarList.DeleteTab(hwnd) == 0)
+                            {
+                                _hiddenHwnds.Add(hwnd);
+                                RunningStateChanged?.Invoke();
+                            }
+                        }
+                        catch
+                        {
+                        }
+                    }
+                }
             }
 
             if (!_debounceTimer.IsEnabled)
@@ -489,6 +549,7 @@ namespace WinBins.Services
                 var targetFullPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 var targetFileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 var targetPackagePrefixes = new List<string>();
+                var targetFolderPaths = new List<string>();
                 bool hideExplorerWindows = false;
 
                 foreach (BinGroup bin in activeBins)
@@ -502,6 +563,15 @@ namespace WinBins.Services
                         if (resolved.IsExplorerExe)
                         {
                             hideExplorerWindows = true;
+                            continue;
+                        }
+
+                        if (!string.IsNullOrWhiteSpace(resolved.FolderFullPath))
+                        {
+                            if (!targetFolderPaths.Contains(resolved.FolderFullPath, StringComparer.OrdinalIgnoreCase))
+                            {
+                                targetFolderPaths.Add(resolved.FolderFullPath);
+                            }
                             continue;
                         }
 
@@ -526,6 +596,7 @@ namespace WinBins.Services
                     targetFullPaths.Count > 0 ||
                     targetFileNames.Count > 0 ||
                     targetPackagePrefixes.Count > 0 ||
+                    targetFolderPaths.Count > 0 ||
                     hideExplorerWindows;
                 EnsureKeyboardHookState(hasAnyActiveTargets);
 
@@ -575,6 +646,9 @@ namespace WinBins.Services
                 }
 
                 var pidExeCache = new Dictionary<uint, string>();
+                Dictionary<IntPtr, string> explorerFoldersCache = null;
+                Func<Dictionary<IntPtr, string>> getExplorerFolders = () =>
+                    explorerFoldersCache ?? (explorerFoldersCache = GetOpenExplorerFolderPathsByHwnd());
 
                 // 1. Prune closed/hidden windows and restore any previously hidden windows that are no longer targeted
                 if (_hiddenHwnds.Count > 0)
@@ -601,7 +675,10 @@ namespace WinBins.Services
                                 targetFullPaths,
                                 targetFileNames,
                                 targetPackagePrefixes,
-                                hideExplorerWindows);
+                                hideExplorerWindows,
+                                hwnd,
+                                targetFolderPaths,
+                                getExplorerFolders);
                         }
 
                         if (!stillTargeted)
@@ -637,7 +714,16 @@ namespace WinBins.Services
                     if (!TryGetWindowProcessExe(hwnd, pid, pidExeCache, out string exePath))
                         return true;
 
-                    if (DoesProcessMatchTargets(exePath, className, targetFullPaths, targetFileNames, targetPackagePrefixes, hideExplorerWindows))
+                    if (DoesProcessMatchTargets(
+                        exePath,
+                        className,
+                        targetFullPaths,
+                        targetFileNames,
+                        targetPackagePrefixes,
+                        hideExplorerWindows,
+                        hwnd,
+                        targetFolderPaths,
+                        getExplorerFolders))
                     {
                         if (forceReassert || !_hiddenHwnds.Contains(hwnd))
                         {
@@ -719,7 +805,7 @@ namespace WinBins.Services
             if (_disposed || bin?.Items == null || bin.Items.Count == 0)
                 return summaries;
 
-            var itemCandidates = new List<Tuple<BinItem, HashSet<string>, HashSet<string>, List<string>, bool, List<RunningWindowEntry>>>();
+            var itemCandidates = new List<Tuple<BinItem, HashSet<string>, HashSet<string>, List<string>, List<string>, bool, List<RunningWindowEntry>>>();
             foreach (BinItem item in bin.Items)
             {
                 if (item == null)
@@ -732,9 +818,12 @@ namespace WinBins.Services
                 var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 var pkgPrefixes = new List<string>();
+                var folderPaths = new List<string>();
 
                 if (!resolved.IsExplorerExe)
                 {
+                    if (!string.IsNullOrWhiteSpace(resolved.FolderFullPath))
+                        folderPaths.Add(resolved.FolderFullPath);
                     if (!string.IsNullOrWhiteSpace(resolved.FullExePath))
                         paths.Add(resolved.FullExePath);
                     if (!string.IsNullOrWhiteSpace(resolved.ExeFileName) && !GenericHostExeNames.Contains(resolved.ExeFileName))
@@ -743,10 +832,10 @@ namespace WinBins.Services
                         pkgPrefixes.Add(resolved.PackagePrefix);
                 }
 
-                if (!resolved.IsExplorerExe && paths.Count == 0 && names.Count == 0 && pkgPrefixes.Count == 0)
+                if (!resolved.IsExplorerExe && paths.Count == 0 && names.Count == 0 && pkgPrefixes.Count == 0 && folderPaths.Count == 0)
                     continue;
 
-                itemCandidates.Add(Tuple.Create(item, paths, names, pkgPrefixes, resolved.IsExplorerExe, new List<RunningWindowEntry>()));
+                itemCandidates.Add(Tuple.Create(item, paths, names, pkgPrefixes, folderPaths, resolved.IsExplorerExe, new List<RunningWindowEntry>()));
             }
 
             if (itemCandidates.Count == 0)
@@ -754,6 +843,9 @@ namespace WinBins.Services
 
             IntPtr fgHwnd = Win32Interop.GetForegroundWindow();
             var pidExeCache = new Dictionary<uint, string>();
+            Dictionary<IntPtr, string> explorerFoldersCache = null;
+            Func<Dictionary<IntPtr, string>> getExplorerFolders = () =>
+                explorerFoldersCache ?? (explorerFoldersCache = GetOpenExplorerFolderPathsByHwnd());
 
             try
             {
@@ -772,7 +864,7 @@ namespace WinBins.Services
                     for (int i = 0; i < itemCandidates.Count; i++)
                     {
                         var c = itemCandidates[i];
-                        if (DoesProcessMatchTargets(exePath, className, c.Item2, c.Item3, c.Item4, c.Item5))
+                        if (DoesProcessMatchTargets(exePath, className, c.Item2, c.Item3, c.Item4, c.Item6, hwnd, c.Item5, getExplorerFolders))
                         {
                             if (!computedMeta)
                             {
@@ -781,7 +873,7 @@ namespace WinBins.Services
                                 computedMeta = true;
                             }
 
-                            c.Item6.Add(new RunningWindowEntry
+                            c.Item7.Add(new RunningWindowEntry
                             {
                                 Hwnd = hwnd,
                                 Title = string.IsNullOrWhiteSpace(title) ? c.Item1.Name : title,
@@ -800,13 +892,13 @@ namespace WinBins.Services
 
             foreach (var c in itemCandidates)
             {
-                if (c.Item6.Count > 0)
+                if (c.Item7.Count > 0)
                 {
                     summaries.Add(new BinRunningAppSummary
                     {
                         Item = c.Item1,
-                        Windows = c.Item6,
-                        IsForeground = c.Item6.Any(w => w.IsForeground && !w.IsMinimized)
+                        Windows = c.Item7,
+                        IsForeground = c.Item7.Any(w => w.IsForeground && !w.IsMinimized)
                     });
                 }
             }
@@ -817,13 +909,25 @@ namespace WinBins.Services
         /// <summary>
         /// Single-pass EnumWindows lookup returning open apps grouped by BinId for all provided Bins at once.
         /// </summary>
+        private sealed class BatchBinItemCandidate
+        {
+            public string BinId;
+            public BinItem Item;
+            public HashSet<string> Paths;
+            public HashSet<string> Names;
+            public List<string> PkgPrefixes;
+            public List<string> FolderPaths;
+            public bool IsExplorerExe;
+            public List<RunningWindowEntry> Windows;
+        }
+
         public Dictionary<string, List<BinRunningAppSummary>> GetRunningAppsForBins(IList<BinGroup> bins)
         {
             var result = new Dictionary<string, List<BinRunningAppSummary>>(StringComparer.OrdinalIgnoreCase);
             if (_disposed || bins == null || bins.Count == 0)
                 return result;
 
-            var candidates = new List<Tuple<string, BinItem, HashSet<string>, HashSet<string>, List<string>, bool, List<RunningWindowEntry>>>();
+            var candidates = new List<BatchBinItemCandidate>();
 
             for (int b = 0; b < bins.Count; b++)
             {
@@ -844,9 +948,12 @@ namespace WinBins.Services
                     var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                     var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                     var pkgPrefixes = new List<string>();
+                    var folderPaths = new List<string>();
 
                     if (!resolved.IsExplorerExe)
                     {
+                        if (!string.IsNullOrWhiteSpace(resolved.FolderFullPath))
+                            folderPaths.Add(resolved.FolderFullPath);
                         if (!string.IsNullOrWhiteSpace(resolved.FullExePath))
                             paths.Add(resolved.FullExePath);
                         if (!string.IsNullOrWhiteSpace(resolved.ExeFileName) && !GenericHostExeNames.Contains(resolved.ExeFileName))
@@ -855,10 +962,20 @@ namespace WinBins.Services
                             pkgPrefixes.Add(resolved.PackagePrefix);
                     }
 
-                    if (!resolved.IsExplorerExe && paths.Count == 0 && names.Count == 0 && pkgPrefixes.Count == 0)
+                    if (!resolved.IsExplorerExe && paths.Count == 0 && names.Count == 0 && pkgPrefixes.Count == 0 && folderPaths.Count == 0)
                         continue;
 
-                    candidates.Add(Tuple.Create(bin.Id, item, paths, names, pkgPrefixes, resolved.IsExplorerExe, new List<RunningWindowEntry>()));
+                    candidates.Add(new BatchBinItemCandidate
+                    {
+                        BinId = bin.Id,
+                        Item = item,
+                        Paths = paths,
+                        Names = names,
+                        PkgPrefixes = pkgPrefixes,
+                        FolderPaths = folderPaths,
+                        IsExplorerExe = resolved.IsExplorerExe,
+                        Windows = new List<RunningWindowEntry>()
+                    });
                 }
             }
 
@@ -867,6 +984,9 @@ namespace WinBins.Services
 
             IntPtr fgHwnd = Win32Interop.GetForegroundWindow();
             var pidExeCache = new Dictionary<uint, string>();
+            Dictionary<IntPtr, string> explorerFoldersCache = null;
+            Func<Dictionary<IntPtr, string>> getExplorerFolders = () =>
+                explorerFoldersCache ?? (explorerFoldersCache = GetOpenExplorerFolderPathsByHwnd());
 
             try
             {
@@ -885,7 +1005,7 @@ namespace WinBins.Services
                     for (int i = 0; i < candidates.Count; i++)
                     {
                         var c = candidates[i];
-                        if (DoesProcessMatchTargets(exePath, className, c.Item3, c.Item4, c.Item5, c.Item6))
+                        if (DoesProcessMatchTargets(exePath, className, c.Paths, c.Names, c.PkgPrefixes, c.IsExplorerExe, hwnd, c.FolderPaths, getExplorerFolders))
                         {
                             if (!computedMeta)
                             {
@@ -894,10 +1014,10 @@ namespace WinBins.Services
                                 computedMeta = true;
                             }
 
-                            c.Item7.Add(new RunningWindowEntry
+                            c.Windows.Add(new RunningWindowEntry
                             {
                                 Hwnd = hwnd,
-                                Title = string.IsNullOrWhiteSpace(title) ? c.Item2.Name : title,
+                                Title = string.IsNullOrWhiteSpace(title) ? c.Item.Name : title,
                                 IsForeground = hwnd == fgHwnd,
                                 IsMinimized = isMin
                             });
@@ -914,19 +1034,19 @@ namespace WinBins.Services
             for (int i = 0; i < candidates.Count; i++)
             {
                 var c = candidates[i];
-                if (c.Item7.Count > 0)
+                if (c.Windows.Count > 0)
                 {
-                    if (!result.TryGetValue(c.Item1, out List<BinRunningAppSummary> list))
+                    if (!result.TryGetValue(c.BinId, out List<BinRunningAppSummary> list))
                     {
                         list = new List<BinRunningAppSummary>();
-                        result[c.Item1] = list;
+                        result[c.BinId] = list;
                     }
 
                     list.Add(new BinRunningAppSummary
                     {
-                        Item = c.Item2,
-                        Windows = c.Item7,
-                        IsForeground = c.Item7.Any(w => w.IsForeground && !w.IsMinimized)
+                        Item = c.Item,
+                        Windows = c.Windows,
+                        IsForeground = c.Windows.Any(w => w.IsForeground && !w.IsMinimized)
                     });
                 }
             }
@@ -935,7 +1055,7 @@ namespace WinBins.Services
         }
 
         /// <summary>
-        /// Returns all open, taskbar-eligible windows belonging to the given BinItem's executable.
+        /// Returns all open, taskbar-eligible windows belonging to the given BinItem's executable or folder.
         /// Works whether HideRunningAppsOnTaskbar is enabled or disabled.
         /// </summary>
         public List<RunningWindowEntry> GetRunningWindowsForItem(BinItem item)
@@ -951,8 +1071,11 @@ namespace WinBins.Services
             var singlePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var singleNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var singlePackages = new List<string>();
+            var singleFolders = new List<string>();
             if (!resolved.IsExplorerExe)
             {
+                if (!string.IsNullOrWhiteSpace(resolved.FolderFullPath))
+                    singleFolders.Add(resolved.FolderFullPath);
                 if (!string.IsNullOrWhiteSpace(resolved.FullExePath))
                     singlePaths.Add(resolved.FullExePath);
                 if (!string.IsNullOrWhiteSpace(resolved.ExeFileName) && !GenericHostExeNames.Contains(resolved.ExeFileName))
@@ -961,11 +1084,14 @@ namespace WinBins.Services
                     singlePackages.Add(resolved.PackagePrefix);
             }
 
-            if (!resolved.IsExplorerExe && singlePaths.Count == 0 && singleNames.Count == 0 && singlePackages.Count == 0)
+            if (!resolved.IsExplorerExe && singlePaths.Count == 0 && singleNames.Count == 0 && singlePackages.Count == 0 && singleFolders.Count == 0)
                 return results;
 
             IntPtr fgHwnd = Win32Interop.GetForegroundWindow();
             var pidExeCache = new Dictionary<uint, string>();
+            Dictionary<IntPtr, string> explorerFoldersCache = null;
+            Func<Dictionary<IntPtr, string>> getExplorerFolders = () =>
+                explorerFoldersCache ?? (explorerFoldersCache = GetOpenExplorerFolderPathsByHwnd());
 
             try
             {
@@ -977,7 +1103,7 @@ namespace WinBins.Services
                     if (!TryGetWindowProcessExe(hwnd, pid, pidExeCache, out string exePath))
                         return true;
 
-                    if (DoesProcessMatchTargets(exePath, className, singlePaths, singleNames, singlePackages, resolved.IsExplorerExe))
+                    if (DoesProcessMatchTargets(exePath, className, singlePaths, singleNames, singlePackages, resolved.IsExplorerExe, hwnd, singleFolders, getExplorerFolders))
                     {
                         string title = Win32Interop.GetWindowTextSafe(hwnd);
                         results.Add(new RunningWindowEntry
@@ -1004,9 +1130,7 @@ namespace WinBins.Services
             if (item == null || string.IsNullOrWhiteSpace(item.TargetPath))
                 return null;
 
-            if (item.Kind == BinItemKind.Folder ||
-                item.Kind == BinItemKind.WebUrl ||
-                BinItem.IsWebUrl(item.TargetPath))
+            if (item.Kind == BinItemKind.WebUrl || BinItem.IsWebUrl(item.TargetPath))
             {
                 return null;
             }
@@ -1019,6 +1143,23 @@ namespace WinBins.Services
             }
 
             string expanded = Environment.ExpandEnvironmentVariables(rawPath.Trim('"'));
+
+            // Handle folder items so open File Explorer windows browsing that folder (or a subfolder) group inside the Bin
+            if (item.Kind == BinItemKind.Folder || Directory.Exists(expanded))
+            {
+                string normFolder = NormalizeFolderPath(expanded);
+                if (!string.IsNullOrWhiteSpace(normFolder))
+                {
+                    var folderResult = new ResolvedTargetExe
+                    {
+                        SourceKey = cacheKey,
+                        FolderFullPath = normFolder,
+                        IsExplorerExe = false
+                    };
+                    _resolvedItemCache[cacheKey] = folderResult;
+                    return folderResult;
+                }
+            }
 
             // Handle packaged Store / MSIX / UWP apps: shell:AppsFolder\<PackageFamilyName>!<AppId>
             if (expanded.StartsWith(BinItem.ShellAppsPrefix, StringComparison.OrdinalIgnoreCase))
@@ -1073,34 +1214,50 @@ namespace WinBins.Services
             }
             else if (ext == ".lnk" && ShortcutService.TryResolveShortcutTarget(expanded, out string lnkTarget, out string lnkArgs))
             {
-                string targetExt = Path.GetExtension(lnkTarget)?.ToLowerInvariant() ?? string.Empty;
-                if (targetExt == ".exe")
+                if (Directory.Exists(lnkTarget))
                 {
-                    string exeName = Path.GetFileName(lnkTarget);
-
-                    // Handle Squirrel Update.exe --processStart <AppName.exe> shortcuts (Discord, Slack, etc.)
-                    if (string.Equals(exeName, "Update.exe", StringComparison.OrdinalIgnoreCase) &&
-                        !string.IsNullOrWhiteSpace(lnkArgs) &&
-                        TryExtractProcessStartExeName(lnkArgs, out string squirrelExe))
+                    string normFolder = NormalizeFolderPath(lnkTarget);
+                    if (!string.IsNullOrWhiteSpace(normFolder))
                     {
                         result = new ResolvedTargetExe
                         {
                             SourceKey = cacheKey,
-                            FullExePath = null,
-                            ExeFileName = squirrelExe,
+                            FolderFullPath = normFolder,
                             IsExplorerExe = false
                         };
                     }
-                    else if (!string.IsNullOrWhiteSpace(exeName) &&
-                             !string.Equals(exeName, "Bins.exe", StringComparison.OrdinalIgnoreCase))
+                }
+                else
+                {
+                    string targetExt = Path.GetExtension(lnkTarget)?.ToLowerInvariant() ?? string.Empty;
+                    if (targetExt == ".exe")
                     {
-                        result = new ResolvedTargetExe
+                        string exeName = Path.GetFileName(lnkTarget);
+
+                        // Handle Squirrel Update.exe --processStart <AppName.exe> shortcuts (Discord, Slack, etc.)
+                        if (string.Equals(exeName, "Update.exe", StringComparison.OrdinalIgnoreCase) &&
+                            !string.IsNullOrWhiteSpace(lnkArgs) &&
+                            TryExtractProcessStartExeName(lnkArgs, out string squirrelExe))
                         {
-                            SourceKey = cacheKey,
-                            FullExePath = SafeNormalizeFullPath(lnkTarget),
-                            ExeFileName = exeName,
-                            IsExplorerExe = string.Equals(exeName, "explorer.exe", StringComparison.OrdinalIgnoreCase)
-                        };
+                            result = new ResolvedTargetExe
+                            {
+                                SourceKey = cacheKey,
+                                FullExePath = null,
+                                ExeFileName = squirrelExe,
+                                IsExplorerExe = false
+                            };
+                        }
+                        else if (!string.IsNullOrWhiteSpace(exeName) &&
+                                 !string.Equals(exeName, "Bins.exe", StringComparison.OrdinalIgnoreCase))
+                        {
+                            result = new ResolvedTargetExe
+                            {
+                                SourceKey = cacheKey,
+                                FullExePath = SafeNormalizeFullPath(lnkTarget),
+                                ExeFileName = exeName,
+                                IsExplorerExe = string.Equals(exeName, "explorer.exe", StringComparison.OrdinalIgnoreCase)
+                            };
+                        }
                     }
                 }
             }
@@ -1197,7 +1354,10 @@ namespace WinBins.Services
             HashSet<string> targetFullPaths,
             HashSet<string> targetFileNames,
             List<string> targetPackagePrefixes,
-            bool matchExplorerCabinet)
+            bool matchExplorerCabinet,
+            IntPtr hwnd = default,
+            List<string> targetFolderPaths = null,
+            Func<Dictionary<IntPtr, string>> getExplorerFolders = null)
         {
             if (string.IsNullOrWhiteSpace(processExePath))
                 return false;
@@ -1208,8 +1368,38 @@ namespace WinBins.Services
 
             if (string.Equals(procFileName, "explorer.exe", StringComparison.OrdinalIgnoreCase))
             {
-                return matchExplorerCabinet &&
-                       string.Equals(windowClassName, "CabinetWClass", StringComparison.OrdinalIgnoreCase);
+                if (!string.Equals(windowClassName, "CabinetWClass", StringComparison.OrdinalIgnoreCase))
+                    return false;
+
+                if (matchExplorerCabinet)
+                    return true;
+
+                if (hwnd != IntPtr.Zero && targetFolderPaths != null && targetFolderPaths.Count > 0 && getExplorerFolders != null)
+                {
+                    Dictionary<IntPtr, string> explorerFolders = getExplorerFolders();
+                    if (explorerFolders != null && explorerFolders.TryGetValue(hwnd, out string openFolder))
+                    {
+                        return DoesExplorerFolderMatchTargets(openFolder, targetFolderPaths);
+                    }
+
+                    // Explorer hasn't finished registering LocationURL in Shell.Application yet;
+                    // match by window title leaf name during startup so the taskbar icon never flickers.
+                    string title = Win32Interop.GetWindowTextSafe(hwnd);
+                    if (!string.IsNullOrWhiteSpace(title))
+                    {
+                        for (int i = 0; i < targetFolderPaths.Count; i++)
+                        {
+                            string leaf = Path.GetFileName(targetFolderPaths[i].TrimEnd('\\'));
+                            if (!string.IsNullOrWhiteSpace(leaf) &&
+                                title.StartsWith(leaf, StringComparison.OrdinalIgnoreCase))
+                            {
+                                return true;
+                            }
+                        }
+                    }
+                }
+
+                return false;
             }
 
             if (targetFullPaths != null && targetFullPaths.Contains(processExePath))
@@ -1229,6 +1419,159 @@ namespace WinBins.Services
             }
 
             return false;
+        }
+
+        private static string NormalizeFolderPath(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+                return null;
+
+            try
+            {
+                string full = Path.GetFullPath(path.Trim().Trim('"'));
+                // Preserve drive root "C:\" but trim trailing slashes on subfolders
+                if (full.Length > 3)
+                    full = full.TrimEnd('\\', '/');
+                return full;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static bool DoesExplorerFolderMatchTargets(string openFolderPath, List<string> targetFolderPaths)
+        {
+            if (string.IsNullOrWhiteSpace(openFolderPath) || targetFolderPaths == null || targetFolderPaths.Count == 0)
+                return false;
+
+            for (int i = 0; i < targetFolderPaths.Count; i++)
+            {
+                string target = targetFolderPaths[i];
+                if (string.IsNullOrWhiteSpace(target))
+                    continue;
+
+                if (string.Equals(openFolderPath, target, StringComparison.OrdinalIgnoreCase))
+                    return true;
+
+                string prefix = target.EndsWith("\\", StringComparison.Ordinal) ? target : target + "\\";
+                if (openFolderPath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Queries Windows Explorer via Shell.Application COM for open CabinetWClass window HWNDs
+        /// and their active folder path (resolving Windows 11 tabbed Explorer windows via active tab title).
+        /// </summary>
+        private static Dictionary<IntPtr, string> GetOpenExplorerFolderPathsByHwnd()
+        {
+            var result = new Dictionary<IntPtr, string>();
+            object shellApp = null;
+            object windows = null;
+
+            try
+            {
+                Type shellType = Type.GetTypeFromProgID("Shell.Application");
+                if (shellType == null)
+                    return result;
+
+                shellApp = Activator.CreateInstance(shellType);
+                if (shellApp == null)
+                    return result;
+
+                windows = shellType.InvokeMember("Windows", System.Reflection.BindingFlags.InvokeMethod, null, shellApp, null);
+                if (windows == null)
+                    return result;
+
+                var tabsByHwnd = new Dictionary<IntPtr, List<string>>();
+                var enumerable = windows as System.Collections.IEnumerable;
+                if (enumerable != null)
+                {
+                    foreach (object win in enumerable)
+                    {
+                        if (win == null)
+                            continue;
+
+                        try
+                        {
+                            object hwndObj = win.GetType().InvokeMember("HWND", System.Reflection.BindingFlags.GetProperty, null, win, null);
+                            if (hwndObj == null)
+                                continue;
+
+                            long rawHwnd = Convert.ToInt64(hwndObj);
+                            if (rawHwnd == 0)
+                                continue;
+
+                            IntPtr hwnd = new IntPtr(rawHwnd);
+                            string url = win.GetType().InvokeMember("LocationURL", System.Reflection.BindingFlags.GetProperty, null, win, null) as string;
+                            if (string.IsNullOrWhiteSpace(url) || !url.StartsWith("file://", StringComparison.OrdinalIgnoreCase))
+                                continue;
+
+                            if (Uri.TryCreate(url, UriKind.Absolute, out Uri uri) && uri.IsFile)
+                            {
+                                string localPath = NormalizeFolderPath(uri.LocalPath);
+                                if (!string.IsNullOrWhiteSpace(localPath))
+                                {
+                                    if (!tabsByHwnd.TryGetValue(hwnd, out List<string> list))
+                                    {
+                                        list = new List<string>(2);
+                                        tabsByHwnd[hwnd] = list;
+                                    }
+                                    list.Add(localPath);
+                                }
+                            }
+                        }
+                        catch
+                        {
+                        }
+                        finally
+                        {
+                            try { if (Marshal.IsComObject(win)) Marshal.ReleaseComObject(win); } catch { }
+                        }
+                    }
+                }
+
+                foreach (var kv in tabsByHwnd)
+                {
+                    List<string> paths = kv.Value;
+                    if (paths.Count == 1)
+                    {
+                        result[kv.Key] = paths[0];
+                        continue;
+                    }
+
+                    // Multiple tabs on one CabinetWClass HWND: prefer the tab matching the window's active title
+                    string winTitle = Win32Interop.GetWindowTextSafe(kv.Key);
+                    string matchedActive = null;
+                    if (!string.IsNullOrWhiteSpace(winTitle))
+                    {
+                        for (int i = 0; i < paths.Count; i++)
+                        {
+                            string leaf = Path.GetFileName(paths[i].TrimEnd('\\'));
+                            if (!string.IsNullOrWhiteSpace(leaf) &&
+                                winTitle.StartsWith(leaf, StringComparison.OrdinalIgnoreCase))
+                            {
+                                matchedActive = paths[i];
+                                break;
+                            }
+                        }
+                    }
+                    result[kv.Key] = matchedActive ?? paths[0];
+                }
+            }
+            catch
+            {
+            }
+            finally
+            {
+                try { if (windows != null && Marshal.IsComObject(windows)) Marshal.ReleaseComObject(windows); } catch { }
+                try { if (shellApp != null && Marshal.IsComObject(shellApp)) Marshal.ReleaseComObject(shellApp); } catch { }
+            }
+
+            return result;
         }
 
         private static bool IsTaskbarEligibleAppWindow(

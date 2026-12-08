@@ -14,13 +14,27 @@
 
 *Built natively in C# on `WPF` and Win32 / DWM / Shell COM Interop with **zero third-party dependencies**.*
 
-[Download Latest Release](https://github.com/piyushagade/Bins/releases/latest) · [Website](https://app.piyushagade.xyz/bins/) · [Features](#features) · [Build from Source](#building-from-source) · [Privacy](analytics.md) · [License](#license)
+[Download Latest Release](https://github.com/piyushagade/Bins/releases/latest) · [Website](https://app.piyushagade.xyz/bins/) · [Demos](#demos--screenshots) · [Features](#features) · [Build from Source](#building-from-source) · [Privacy](analytics.md) · [License](#license)
 
 </div>
 
 ---
 
 Organize apps, Microsoft Store apps, folders, websites, Smart Live Folders, quick text snippets, and system utilities into crisp Fluent mosaic **Bins** pinned directly to your Windows 11 taskbar.
+
+---
+
+## Demos & Screenshots
+
+| Taskbar Bins | Taskbar Stash |
+| :---: | :---: |
+| ![Bins Demo 1](demo/bins-1.gif) | ![Stash Demo](demo/stash-1.gif) |
+| *Mosaic taskbar Bins & Fluent flyouts* | *Quick taskbar drop zone for files & screenshots* |
+
+| Cursor Shelf | Bins in Action |
+| :---: | :---: |
+| ![Shelf Demo](demo/shelf-1.gif) | ![Bins Demo 2](demo/bins-2.gif) |
+| *Cursor-triggered Shelf launcher* | *Grouping apps, folders & live previews* |
 
 ---
 

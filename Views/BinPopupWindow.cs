@@ -1782,6 +1782,7 @@ namespace WinBins.Views
                     {
                         HidePopup();
                     }
+                    _runningAppsManager?.NotifyFolderLaunchedFromBin(_currentBin, item);
                     LauncherService.LaunchItem(item);
                     if (keepOpen)
                     {
@@ -2042,6 +2043,7 @@ namespace WinBins.Views
             }
             else
             {
+                _runningAppsManager?.NotifyFolderLaunchedFromBin(_currentBin, item);
                 LauncherService.LaunchItem(item);
             }
 

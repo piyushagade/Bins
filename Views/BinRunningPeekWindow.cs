@@ -46,6 +46,40 @@ namespace WinBins.Views
         private IntPtr _priorForegroundHwnd;
         private int _outsideStartTick;
 
+        private BinPeekStyle GetEffectivePeekStyle()
+        {
+            if (_configService.Current == null)
+                return BinPeekStyle.Split;
+            return _configService.Current.PeekStyle;
+        }
+
+        private void ApplyRoundedThumbnailOrDwmFallback(Border host, RunningWindowEntry win, int dipWidth, int dipHeight)
+        {
+            if (host == null || win == null)
+                return;
+
+            // Capture at 2x for crisp HiDPI rendering inside a true anti-aliased rounded Border;
+            // minimized or protected windows automatically fall back to live DwmRegisterThumbnail.
+            if (!win.IsMinimized)
+            {
+                var bmp = Win32Interop.TryCaptureWindowThumbnailBitmapSource(win.Hwnd, dipWidth * 2, dipHeight * 2);
+                if (bmp != null)
+                {
+                    var brush = new ImageBrush(bmp)
+                    {
+                        Stretch = Stretch.UniformToFill,
+                        AlignmentX = AlignmentX.Center,
+                        AlignmentY = AlignmentY.Top
+                    };
+                    RenderOptions.SetBitmapScalingMode(brush, BitmapScalingMode.HighQuality);
+                    host.Background = brush;
+                    return;
+                }
+            }
+
+            _pendingThumbHosts.Add(Tuple.Create(win.Hwnd, (FrameworkElement)host));
+        }
+
         public BinRunningPeekWindow(
             ConfigService configService,
             IconService iconService,
@@ -134,11 +168,40 @@ namespace WinBins.Views
 
             var rootStack = new StackPanel();
 
-            // Header bar: [Accent Dot] Open in <Bin>        [N] (clickable to open the Bin flyout)
+            // Header bar: [Accent Dot] Open in <Bin>        [N] [Open Bin icon-button]
             var headerDock = new DockPanel
             {
-                LastChildFill = true
+                LastChildFill = true,
+                Margin = new Thickness(4, 2, 2, 6)
             };
+
+            var openBinIconBtn = new Border
+            {
+                Width = 22,
+                Height = 22,
+                CornerRadius = new CornerRadius(5),
+                Background = Brushes.Transparent,
+                Cursor = Cursors.Hand,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(6, 0, 0, 0),
+                ToolTip = L.T("peek.openBin"),
+                Child = FluentTheme.CreateFluentIcon("\uE8A7", 11.5, FluentTheme.TextSecondary)
+            };
+            openBinIconBtn.MouseEnter += (_, __) => openBinIconBtn.Background = FluentTheme.SubtleHoverBg;
+            openBinIconBtn.MouseLeave += (_, __) => openBinIconBtn.Background = Brushes.Transparent;
+            openBinIconBtn.MouseLeftButtonUp += (_, e) =>
+            {
+                e.Handled = true;
+                BinGroup target = _currentBin;
+                System.Drawing.Point anchor = _lastAnchorPx;
+                HidePeek();
+                if (target != null)
+                {
+                    _onOpenBinRequested?.Invoke(target, anchor);
+                }
+            };
+            DockPanel.SetDock(openBinIconBtn, Dock.Right);
+            headerDock.Children.Add(openBinIconBtn);
 
             _countBadgeText = new TextBlock
             {
@@ -180,35 +243,13 @@ namespace WinBins.Views
                 FontWeight = FontWeights.SemiBold,
                 Foreground = FluentTheme.TextMuted,
                 VerticalAlignment = VerticalAlignment.Center,
-                MaxWidth = 215,
+                MaxWidth = 195,
                 TextTrimming = TextTrimming.CharacterEllipsis
             };
             titleRow.Children.Add(_headerTitle);
             headerDock.Children.Add(titleRow);
 
-            var headerBtn = new Border
-            {
-                Background = Brushes.Transparent,
-                CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(4, 3, 4, 3),
-                Margin = new Thickness(0, 0, 0, 4),
-                Cursor = Cursors.Hand,
-                Child = headerDock
-            };
-            headerBtn.MouseEnter += (_, __) => headerBtn.Background = FluentTheme.SubtleHoverBg;
-            headerBtn.MouseLeave += (_, __) => headerBtn.Background = Brushes.Transparent;
-            headerBtn.MouseLeftButtonUp += (_, e) =>
-            {
-                e.Handled = true;
-                BinGroup target = _currentBin;
-                System.Drawing.Point anchor = _lastAnchorPx;
-                HidePeek();
-                if (target != null)
-                {
-                    _onOpenBinRequested?.Invoke(target, anchor);
-                }
-            };
-            rootStack.Children.Add(headerBtn);
+            rootStack.Children.Add(headerDock);
 
             _rowsPanel = new StackPanel();
             _rowsScroll = new ScrollViewer
@@ -290,7 +331,7 @@ namespace WinBins.Views
                 ApplyDwmStyling(hwnd);
             }
 
-            bool useThumbnails = _configService.Current?.ShowLiveWindowThumbnails ?? true;
+            bool useThumbnails = GetEffectivePeekStyle() != BinPeekStyle.List;
             if (useThumbnails)
             {
                 _slideTransform.Y = 0;
@@ -456,6 +497,7 @@ namespace WinBins.Views
         {
             ClearActiveThumbnails();
             _rowsPanel.Children.Clear();
+
             if (_currentBin == null)
                 return false;
 
@@ -464,14 +506,22 @@ namespace WinBins.Views
             if (totalWindows == 0)
                 return false;
 
-            bool useThumbnails = _configService.Current?.ShowLiveWindowThumbnails ?? true;
-            if (useThumbnails)
+            BinPeekStyle style = GetEffectivePeekStyle();
+            if (style == BinPeekStyle.Cards)
             {
                 _outerBorder.MaxWidth = 920;
                 _rowsPanel.Orientation = Orientation.Horizontal;
                 _rowsScroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
                 _rowsScroll.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
                 _rowsScroll.MaxHeight = 200;
+            }
+            else if (style == BinPeekStyle.Split)
+            {
+                _outerBorder.MaxWidth = 360;
+                _rowsPanel.Orientation = Orientation.Vertical;
+                _rowsScroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
+                _rowsScroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+                _rowsScroll.MaxHeight = 292;
             }
             else
             {
@@ -495,9 +545,13 @@ namespace WinBins.Views
                 ImageSource iconSrc = _iconService.GetItemImageSource(appGroup.Item);
                 foreach (RunningWindowEntry win in appGroup.Windows)
                 {
-                    if (useThumbnails)
+                    if (style == BinPeekStyle.Cards)
                     {
                         _rowsPanel.Children.Add(CreateThumbnailCard(appGroup.Item, win, iconSrc, binAccent));
+                    }
+                    else if (style == BinPeekStyle.Split)
+                    {
+                        _rowsPanel.Children.Add(CreateCompactThumbnailRow(appGroup.Item, win, iconSrc, binAccent));
                     }
                     else
                     {
@@ -509,6 +563,176 @@ namespace WinBins.Views
             _rowsPanel.InvalidateMeasure();
             _rowsScroll.InvalidateMeasure();
             return true;
+        }
+
+        private Border CreateCompactThumbnailRow(BinItem item, RunningWindowEntry win, ImageSource iconSrc, Brush binAccent)
+        {
+            bool isFocused = (win.Hwnd == _priorForegroundHwnd || win.IsForeground) && !win.IsMinimized;
+
+            Brush idleBg = isFocused
+                ? FluentTheme.GetTintedPillBgBrush(_currentBin?.AccentColorHex, 30)
+                : FluentTheme.CardBg;
+            Brush idleBorder = isFocused
+                ? FluentTheme.GetTintedPillBgBrush(_currentBin?.AccentColorHex, 110)
+                : FluentTheme.CardBorder;
+
+            var row = new Border
+            {
+                Width = 336,
+                Background = idleBg,
+                BorderBrush = idleBorder,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(7),
+                Padding = new Thickness(6, 6, 6, 6),
+                Margin = new Thickness(0, 2, 0, 2),
+                Cursor = Cursors.Hand
+            };
+
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // Small live DWM thumbnail
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // Icon + Title + Status
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // Close button
+
+            var thumbHost = new Border
+            {
+                Width = 86,
+                Height = 50,
+                CornerRadius = new CornerRadius(6),
+                Background = new SolidColorBrush(Color.FromArgb(26, 0, 0, 0)),
+                BorderBrush = FluentTheme.SubtleBorder,
+                BorderThickness = new Thickness(1),
+                Margin = new Thickness(0, 0, 10, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Grid.SetColumn(thumbHost, 0);
+            grid.Children.Add(thumbHost);
+            ApplyRoundedThumbnailOrDwmFallback(thumbHost, win, 86, 50);
+
+            var infoStack = new StackPanel
+            {
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
+            var titleLine = new DockPanel { LastChildFill = true };
+            if (iconSrc != null)
+            {
+                var img = new Image
+                {
+                    Source = iconSrc,
+                    Width = 14,
+                    Height = 14,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(0, 0, 6, 0)
+                };
+                RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+                DockPanel.SetDock(img, Dock.Left);
+                titleLine.Children.Add(img);
+            }
+
+            string displayTitle = string.IsNullOrWhiteSpace(win.Title) ? (item?.Name ?? string.Empty) : win.Title;
+            titleLine.Children.Add(new TextBlock
+            {
+                Text = displayTitle,
+                FontSize = 12,
+                FontWeight = isFocused ? FontWeights.SemiBold : FontWeights.Normal,
+                Foreground = FluentTheme.TextPrimary,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            infoStack.Children.Add(titleLine);
+
+            string appLabel = item?.Name ?? string.Empty;
+            string statusText = win.IsMinimized ? "Minimized" : (isFocused ? "Active" : string.Empty);
+            string subLine = string.IsNullOrEmpty(statusText)
+                ? appLabel
+                : (string.IsNullOrEmpty(appLabel) ? statusText : $"{appLabel} • {statusText}");
+
+            if (!string.IsNullOrWhiteSpace(subLine))
+            {
+                var subRow = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(0, 3, 0, 0)
+                };
+
+                if (isFocused)
+                {
+                    subRow.Children.Add(new Border
+                    {
+                        Width = 6,
+                        Height = 6,
+                        CornerRadius = new CornerRadius(3),
+                        Background = binAccent,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Margin = new Thickness(0, 0, 5, 0)
+                    });
+                }
+
+                subRow.Children.Add(new TextBlock
+                {
+                    Text = subLine,
+                    FontSize = 10.5,
+                    Foreground = FluentTheme.TextMuted,
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                });
+                infoStack.Children.Add(subRow);
+            }
+
+            Grid.SetColumn(infoStack, 1);
+            grid.Children.Add(infoStack);
+
+            var closeBtn = new Border
+            {
+                Width = 22,
+                Height = 22,
+                CornerRadius = new CornerRadius(5),
+                Background = Brushes.Transparent,
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(6, 0, 0, 0),
+                Cursor = Cursors.Hand,
+                ToolTip = "Close window",
+                Child = FluentTheme.CreateFluentIcon("\uE8BB", 9.5, FluentTheme.TextMuted)
+            };
+            closeBtn.MouseEnter += (_, __) =>
+            {
+                closeBtn.Background = new SolidColorBrush(Color.FromArgb(45, 255, 92, 108));
+                if (closeBtn.Child is TextBlock tb)
+                    tb.Foreground = FluentTheme.DangerBrush;
+            };
+            closeBtn.MouseLeave += (_, __) =>
+            {
+                closeBtn.Background = Brushes.Transparent;
+                if (closeBtn.Child is TextBlock tb)
+                    tb.Foreground = FluentTheme.TextMuted;
+            };
+            closeBtn.MouseLeftButtonUp += (_, e) =>
+            {
+                e.Handled = true;
+                CloseWindowAndRefresh(win.Hwnd);
+            };
+            Grid.SetColumn(closeBtn, 2);
+            grid.Children.Add(closeBtn);
+
+            row.Child = grid;
+            row.MouseEnter += (_, __) => row.Background = FluentTheme.SubtleHoverBg;
+            row.MouseLeave += (_, __) => row.Background = idleBg;
+            row.MouseLeftButtonUp += (_, e) =>
+            {
+                e.Handled = true;
+                HidePeek();
+                if (isFocused)
+                {
+                    Win32Interop.MinimizeWindow(win.Hwnd);
+                }
+                else
+                {
+                    Win32Interop.ActivateAndRestoreWindow(win.Hwnd);
+                }
+                _runningAppsManager?.SyncRunningWindows();
+            };
+
+            return row;
         }
 
         private Border CreateThumbnailCard(BinItem item, RunningWindowEntry win, ImageSource iconSrc, Brush binAccent)
@@ -611,17 +835,17 @@ namespace WinBins.Views
             headerGrid.Children.Add(closeBtn);
             stack.Children.Add(headerGrid);
 
-            // Live DWM preview viewport host
+            // Rounded live preview viewport host
             var previewHost = new Border
             {
                 Width = 198,
                 Height = 114,
-                CornerRadius = new CornerRadius(5),
+                CornerRadius = new CornerRadius(6),
                 Background = FluentTheme.BrushFromHex("#18000000"),
                 BorderBrush = FluentTheme.SubtleBorder,
                 BorderThickness = new Thickness(1)
             };
-            _pendingThumbHosts.Add(Tuple.Create(win.Hwnd, (FrameworkElement)previewHost));
+            ApplyRoundedThumbnailOrDwmFallback(previewHost, win, 198, 114);
             stack.Children.Add(previewHost);
 
             card.Child = stack;
@@ -867,7 +1091,7 @@ namespace WinBins.Views
                 {
                     UpdateLayout();
                     PositionAboveAnchor(_lastAnchorPx);
-                    if (_configService.Current?.ShowLiveWindowThumbnails ?? true)
+                    if (GetEffectivePeekStyle() != BinPeekStyle.List)
                     {
                         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(SyncDwmThumbnails));
                     }
