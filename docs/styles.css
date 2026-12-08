@@ -1235,6 +1235,24 @@ kbd {
 
 .sha-link:hover { color: var(--text); }
 
+/* Promo Video Showcase */
+.promo-frame {
+  max-width: 980px;
+  margin: 0 auto;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  background: #090d16;
+  box-shadow: var(--shadow-stage);
+}
+
+.promo-video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
 /* Footer */
 .site-footer {
   border-top: 1px solid var(--border);
