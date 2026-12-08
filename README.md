@@ -31,10 +31,10 @@ Organize apps, Microsoft Store apps, folders, websites, Smart Live Folders, quic
 | ![Bins Demo 1](demo/bins-1.gif) | ![Stash Demo](demo/stash-1.gif) |
 | *Mosaic taskbar Bins & Fluent flyouts* | *Quick taskbar drop zone for files & screenshots* |
 
-| Cursor Shelf | Bins in Action |
+| Cursor Shelf | Configure Bins |
 | :---: | :---: |
 | ![Shelf Demo](demo/shelf-1.gif) | ![Bins Demo 2](demo/bins-2.gif) |
-| *Cursor-triggered Shelf launcher* | *Grouping apps, folders & live previews* |
+| *Cursor-triggered Shelf launcher* | *Customizing Bins, icons, themes & settings* |
 
 ---
 
