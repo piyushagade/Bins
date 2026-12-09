@@ -417,5 +417,7 @@
   "settings.peekStyle.cards": "Karty",
   "settings.peekStyle.split": "Podzielony",
   "settings.hoverDelay.title": "Opóźnienie po najechaniu",
-  "settings.hoverDelay.desc": "Czas oczekiwania na ikonie Bin przed otwarciem podglądu lub panelu (100–800 ms)"
+  "settings.hoverDelay.desc": "Czas oczekiwania na ikonie Bin przed otwarciem podglądu lub panelu (100–800 ms)",
+  "settings.anchorPill.title": "Pokaż wskaźnik zakotwiczenia panelu",
+  "settings.anchorPill.desc": "Wyświetla subtelny pasek akcentu przy krawędzi panelu wyrównany do ikony Bin na pasku zadań"
 }

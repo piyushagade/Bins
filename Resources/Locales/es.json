@@ -421,5 +421,7 @@
   "settings.peekStyle.cards": "Tarjetas",
   "settings.peekStyle.split": "Dividida",
   "settings.hoverDelay.title": "Retraso al pasar el cursor",
-  "settings.hoverDelay.desc": "Tiempo de espera sobre un icono Bin antes de abrir la vista rápida o el panel (100–800 ms)"
+  "settings.hoverDelay.desc": "Tiempo de espera sobre un icono Bin antes de abrir la vista rápida o el panel (100–800 ms)",
+  "settings.anchorPill.title": "Mostrar indicador de anclaje del panel",
+  "settings.anchorPill.desc": "Muestra una sutil barra de acento en el borde del panel alineada con su icono en la barra de tareas"
 }

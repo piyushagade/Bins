@@ -170,8 +170,8 @@ namespace WinBins.Services
             if (_disposed || _overlays.Count == 0)
                 return;
 
-            // Re-assert topmost immediately (and once more after taskbar Z-order settles ~45ms later)
-            ReassertAllOverlaysTopmost();
+            // Hide immediately if any taskbar is covered by fullscreen, or re-assert topmost for visible ones
+            SyncIndicators();
             _dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
             {
                 if (!_disposed && _overlays.Count > 0)
@@ -255,7 +255,10 @@ namespace WinBins.Services
                     continue;
 
                 IntPtr targetTray = slot.TrayHwnd != IntPtr.Zero ? slot.TrayHwnd : primaryTray;
-                if (targetTray != IntPtr.Zero && Win32Interop.IsWindow(targetTray) && IsWindowBelowTarget(slot.Hwnd, targetTray))
+                if (targetTray != IntPtr.Zero &&
+                    Win32Interop.IsWindow(targetTray) &&
+                    !Win32Interop.IsTaskbarHiddenOrCoveredByFullscreen(targetTray) &&
+                    IsWindowBelowTarget(slot.Hwnd, targetTray))
                 {
                     Win32Interop.SetWindowPos(slot.Hwnd, Win32Interop.HWND_TOPMOST, 0, 0, 0, 0, flags);
                 }

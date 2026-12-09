@@ -421,5 +421,7 @@
   "settings.peekStyle.cards": "卡片",
   "settings.peekStyle.split": "分栏",
   "settings.hoverDelay.title": "悬停延迟",
-  "settings.hoverDelay.desc": "鼠标悬停在任务栏 Bin 图标上多久后打开预览或面板（100–800 ms）"
+  "settings.hoverDelay.desc": "鼠标悬停在任务栏 Bin 图标上多久后打开预览或面板（100–800 ms）",
+  "settings.anchorPill.title": "显示面板锚点指示条",
+  "settings.anchorPill.desc": "在面板边缘显示与任务栏 Bin 图标对齐的柔和强调色指示条"
 }

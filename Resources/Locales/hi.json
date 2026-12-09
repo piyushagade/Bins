@@ -421,5 +421,7 @@
   "settings.peekStyle.cards": "कार्ड्स",
   "settings.peekStyle.split": "स्प्लिट",
   "settings.hoverDelay.title": "हॉवर देरी",
-  "settings.hoverDelay.desc": "प्रीव्यू या फ़्लाईआउट खुलने से पहले Bin आइकन पर रुकने का समय (100–800 ms)"
+  "settings.hoverDelay.desc": "प्रीव्यू या फ़्लाईआउट खुलने से पहले Bin आइकन पर रुकने का समय (100–800 ms)",
+  "settings.anchorPill.title": "फ़्लाईआउट एंकर संकेतक दिखाएं",
+  "settings.anchorPill.desc": "टास्कबार Bin आइकन के साथ संरेखित फ़्लाईआउट के किनारे पर एक हल्का एक्सेंट बार दिखाता है"
 }

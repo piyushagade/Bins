@@ -421,5 +421,7 @@
   "settings.peekStyle.cards": "カード",
   "settings.peekStyle.split": "分割",
   "settings.hoverDelay.title": "ホバー遅延",
-  "settings.hoverDelay.desc": "タスクバーの Bin アイコンにカーソルを合わせてから開くまでの待機時間 (100–800 ms)"
+  "settings.hoverDelay.desc": "タスクバーの Bin アイコンにカーソルを合わせてから開くまでの待機時間 (100–800 ms)",
+  "settings.anchorPill.title": "フライアウトのアンカーインジケーターを表示",
+  "settings.anchorPill.desc": "タスクバーの Bin アイコンに合わせてフライアウトの端に控えめなアクセントバーを表示します"
 }

@@ -421,5 +421,7 @@
   "settings.peekStyle.cards": "Cards",
   "settings.peekStyle.split": "Split",
   "settings.hoverDelay.title": "Hover delay",
-  "settings.hoverDelay.desc": "How long to pause over a taskbar Bin icon before Peek or Flyout opens (100–800 ms)"
+  "settings.hoverDelay.desc": "How long to pause over a taskbar Bin icon before Peek or Flyout opens (100–800 ms)",
+  "settings.anchorPill.title": "Show flyout anchor indicator",
+  "settings.anchorPill.desc": "Display a subtle accent pill along the flyout edge aligned with its taskbar Bin icon"
 }

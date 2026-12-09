@@ -32,6 +32,7 @@ namespace WinBins.Views
         private readonly Action<BinGroup> _onBinModified;
 
         private readonly Border _outerBorder;
+        private readonly Border _anchorPill;
         private readonly Grid _animRoot;
         private readonly TranslateTransform _slideTransform;
         private readonly DockPanel _headerDock;
@@ -479,7 +480,24 @@ namespace WinBins.Views
             _animRoot.Children.Add(mainStack);
 
             _outerBorder.Child = _animRoot;
-            Content = _outerBorder;
+
+            _anchorPill = new Border
+            {
+                Width = 28,
+                Height = 3,
+                CornerRadius = new CornerRadius(1.5),
+                Background = FluentTheme.AccentBrush,
+                Opacity = 0.85,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                IsHitTestVisible = false,
+                Visibility = Visibility.Collapsed
+            };
+
+            var rootContainer = new Grid();
+            rootContainer.Children.Add(_outerBorder);
+            rootContainer.Children.Add(_anchorPill);
+            Content = rootContainer;
 
             Deactivated += BinPopupWindow_Deactivated;
             PreviewKeyDown += BinPopupWindow_PreviewKeyDown;
@@ -3227,6 +3245,66 @@ namespace WinBins.Views
             }
         }
 
+        private void UpdateAnchorPill(
+            System.Drawing.Point anchorPx,
+            int targetX,
+            int targetY,
+            double scale,
+            bool taskbarTop,
+            bool taskbarLeft,
+            bool taskbarRight)
+        {
+            if (_anchorPill == null)
+                return;
+
+            bool show = _configService.Current?.ShowFlyoutAnchorPill ?? true;
+            if (!show || _currentBin == null)
+            {
+                _anchorPill.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            _anchorPill.Background = FluentTheme.GetEffectiveAccentBrush(_currentBin.AccentColorHex);
+            _anchorPill.Visibility = Visibility.Visible;
+
+            const double pillLen = 28.0;
+            const double pillThick = 3.0;
+            const double cornerInset = 12.0;
+
+            if (taskbarLeft || taskbarRight)
+            {
+                double popupHDip = Math.Max(48.0, ActualHeight);
+                double relCenterY = (anchorPx.Y - targetY) / scale;
+                double topDip = relCenterY - pillLen / 2.0;
+                double maxTop = Math.Max(cornerInset, popupHDip - cornerInset - pillLen);
+                topDip = Math.Max(cornerInset, Math.Min(maxTop, topDip));
+
+                _anchorPill.Width = pillThick;
+                _anchorPill.Height = pillLen;
+                _anchorPill.HorizontalAlignment = taskbarLeft ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+                _anchorPill.VerticalAlignment = VerticalAlignment.Top;
+                _anchorPill.Margin = taskbarLeft
+                    ? new Thickness(2, topDip, 0, 0)
+                    : new Thickness(0, topDip, 2, 0);
+            }
+            else
+            {
+                double popupWDip = Math.Max(48.0, ActualWidth);
+                double relCenterX = (anchorPx.X - targetX) / scale;
+                double leftDip = relCenterX - pillLen / 2.0;
+                double maxLeft = Math.Max(cornerInset, popupWDip - cornerInset - pillLen);
+                leftDip = Math.Max(cornerInset, Math.Min(maxLeft, leftDip));
+
+                _anchorPill.Width = pillLen;
+                _anchorPill.Height = pillThick;
+                _anchorPill.HorizontalAlignment = HorizontalAlignment.Left;
+                _anchorPill.VerticalAlignment = taskbarTop ? VerticalAlignment.Top : VerticalAlignment.Bottom;
+                _anchorPill.Margin = taskbarTop
+                    ? new Thickness(leftDip, 2, 0, 0)
+                    : new Thickness(leftDip, 0, 0, 2);
+            }
+        }
+
         private void PositionAboveTaskbarAnchor(System.Drawing.Point anchorPx)
         {
             IntPtr hwnd = new WindowInteropHelper(this).Handle;
@@ -3279,6 +3357,8 @@ namespace WinBins.Views
                 targetY = work.Top + margin;
             if (targetY + popupH > work.Bottom - 10)
                 targetY = Math.Max(work.Top + margin, work.Bottom - popupH - 10);
+
+            UpdateAnchorPill(anchorPx, targetX, targetY, scale, taskbarTop, taskbarLeft, taskbarRight);
 
             uint swpFlags = Win32Interop.SWP_NOSIZE | Win32Interop.SWP_SHOWWINDOW;
             if (_openedByHover)

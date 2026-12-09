@@ -284,6 +284,9 @@ namespace WinBins.Models
         [DataMember(Order = 46)]
         public BinPeekStyle PeekStyle { get; set; } = BinPeekStyle.Split;
 
+        [DataMember(Order = 47)]
+        public bool ShowFlyoutAnchorPill { get; set; } = true;
+
         public AppConfig()
         {
             SetFieldDefaults();
@@ -336,6 +339,7 @@ namespace WinBins.Models
             StashClearOnDragOut = true;
             ShowRunningPeekOnHover = true;
             PeekStyle = BinPeekStyle.Split;
+            ShowFlyoutAnchorPill = true;
             ManagerWindowLeft = null;
             ManagerWindowTop = null;
             ManagerWindowWidth = null;

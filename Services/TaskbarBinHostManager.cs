@@ -645,7 +645,7 @@ namespace WinBins.Services
                 return;
 
             IntPtr trayHwnd = Win32Interop.FindTaskbarWindowAtPoint(pt, out _);
-            if (trayHwnd == IntPtr.Zero)
+            if (trayHwnd == IntPtr.Zero || Win32Interop.IsTaskbarHiddenOrCoveredByFullscreen(trayHwnd))
             {
                 _wasLeftButtonDownOutsideTray = leftDown;
                 _hoveredBinId = null;

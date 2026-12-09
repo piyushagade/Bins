@@ -486,8 +486,28 @@ namespace WinBins.Views
             uint dwEventThread,
             uint dwmsEventTime)
         {
-            if (_disposed || !IsVisible)
+            if (_disposed)
                 return;
+
+            IntPtr trayHwnd = _cachedTrayHwnd;
+            if (trayHwnd == IntPtr.Zero || !Win32Interop.IsWindow(trayHwnd))
+            {
+                trayHwnd = Win32Interop.FindWindowExW(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null);
+                _cachedTrayHwnd = trayHwnd;
+            }
+
+            if (trayHwnd == IntPtr.Zero || Win32Interop.IsTaskbarHiddenOrCoveredByFullscreen(trayHwnd))
+            {
+                if (IsVisible)
+                    Hide();
+                return;
+            }
+
+            if (!IsVisible)
+            {
+                Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(SyncPositionAndVisibility));
+                return;
+            }
 
             ReassertTopmost();
             Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
@@ -582,6 +602,13 @@ namespace WinBins.Views
                 if (trayHwnd == IntPtr.Zero)
                     return;
                 EnsureTrayReorderHook(trayHwnd);
+            }
+
+            if (Win32Interop.IsTaskbarHiddenOrCoveredByFullscreen(trayHwnd))
+            {
+                if (IsVisible)
+                    Hide();
+                return;
             }
 
             if (IsWindowBelowTarget(_hwnd, trayHwnd))

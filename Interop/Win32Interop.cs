@@ -1013,6 +1013,17 @@ namespace WinBins.Interop
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         public static extern bool GetMonitorInfoW(IntPtr hMonitor, ref MONITORINFO lpmi);
 
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool IsZoomed(IntPtr hWnd);
+
+        [DllImport("shell32.dll")]
+        public static extern int SHQueryUserNotificationState(out int pquns);
+
+        private const int QUNS_BUSY = 2;
+        private const int QUNS_RUNNING_D3D_FULL_SCREEN = 3;
+        private const int QUNS_PRESENTATION_MODE = 4;
+
         public static bool IsTaskbarHiddenOrCoveredByFullscreen(IntPtr trayHwnd)
         {
             if (trayHwnd == IntPtr.Zero || !IsWindowVisible(trayHwnd))
@@ -1040,33 +1051,59 @@ namespace WinBins.Interop
                     if (fg != IntPtr.Zero && fg != trayHwnd && IsWindowVisible(fg) && !IsIconic(fg))
                     {
                         IntPtr fgMon = MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST);
-                        if (fgMon == hMon && GetWindowRect(fg, out RECT fgRect))
+                        if (fgMon == hMon)
                         {
-                            if (fgRect.Left <= mi.rcMonitor.Left &&
-                                fgRect.Top <= mi.rcMonitor.Top &&
-                                fgRect.Right >= mi.rcMonitor.Right &&
-                                fgRect.Bottom >= mi.rcMonitor.Bottom)
+                            string cls = GetWindowClassNameSafe(fg);
+                            bool isShellSurface =
+                                string.Equals(cls, "Progman", StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(cls, "WorkerW", StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(cls, "Shell_TrayWnd", StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(cls, "Shell_SecondaryTrayWnd", StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(cls, "Windows.UI.Core.CoreWindow", StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(cls, "XamlExplorerHostIslandWindow", StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(cls, "TopLevelWindowForOverflowXamlIsland", StringComparison.OrdinalIgnoreCase) ||
+                                IsWindowsShellExperienceProcess(fg);
+
+                            if (!isShellSurface)
                             {
-                                string cls = GetWindowClassNameSafe(fg);
-                                if (!string.Equals(cls, "Progman", StringComparison.OrdinalIgnoreCase) &&
-                                    !string.Equals(cls, "WorkerW", StringComparison.OrdinalIgnoreCase) &&
-                                    !string.Equals(cls, "Shell_TrayWnd", StringComparison.OrdinalIgnoreCase) &&
-                                    !string.Equals(cls, "Shell_SecondaryTrayWnd", StringComparison.OrdinalIgnoreCase) &&
-                                    !string.Equals(cls, "Windows.UI.Core.CoreWindow", StringComparison.OrdinalIgnoreCase) &&
-                                    !string.Equals(cls, "XamlExplorerHostIslandWindow", StringComparison.OrdinalIgnoreCase) &&
-                                    !string.Equals(cls, "TopLevelWindowForOverflowXamlIsland", StringComparison.OrdinalIgnoreCase) &&
-                                    !IsWindowsShellExperienceProcess(fg))
+                                int quns = 0;
+                                bool hasQuns = SHQueryUserNotificationState(out quns) == 0;
+                                if (hasQuns && (quns == QUNS_RUNNING_D3D_FULL_SCREEN || quns == QUNS_PRESENTATION_MODE))
+                                    return true;
+
+                                if (GetWindowRect(fg, out RECT fgRect) &&
+                                    fgRect.Left <= mi.rcMonitor.Left &&
+                                    fgRect.Top <= mi.rcMonitor.Top &&
+                                    fgRect.Right >= mi.rcMonitor.Right &&
+                                    fgRect.Bottom >= mi.rcMonitor.Bottom)
                                 {
-                                    // Only treat fg as covering the taskbar if fg is actually above trayHwnd in Z-order
-                                    // (a maximized window under a popped-up auto-hide taskbar is below trayHwnd).
+                                    // 1. Foreground fullscreen window is above trayHwnd in Z-order
                                     IntPtr cur = GetWindow(trayHwnd, GW_HWNDPREV);
                                     int zGuard = 0;
-                                    while (cur != IntPtr.Zero && zGuard++ < 32)
+                                    while (cur != IntPtr.Zero && zGuard++ < 512)
                                     {
                                         if (cur == fg)
                                             return true;
                                         cur = GetWindow(cur, GW_HWNDPREV);
                                     }
+
+                                    // 2. When taskbar is not auto-hidden (rcWork != rcMonitor), a normal maximized
+                                    // window is clamped to rcWork and never covers rcMonitor — so covering rcMonitor
+                                    // guarantees a fullscreen app/video/game even if Shell_TrayWnd stays topmost.
+                                    bool workAreaExcludesTaskbar =
+                                        mi.rcWork.Left > mi.rcMonitor.Left + 2 ||
+                                        mi.rcWork.Top > mi.rcMonitor.Top + 2 ||
+                                        mi.rcWork.Right < mi.rcMonitor.Right - 2 ||
+                                        mi.rcWork.Bottom < mi.rcMonitor.Bottom - 2;
+                                    if (workAreaExcludesTaskbar)
+                                        return true;
+
+                                    // 3. Even with auto-hide taskbar popped up, borderless/unmaximized fullscreen
+                                    // windows or QUNS_BUSY apps should suppress taskbar overlays.
+                                    uint style = unchecked((uint)GetWindowLongPtrW(fg, GWL_STYLE).ToInt64());
+                                    bool hasCaption = (style & WS_CAPTION) == WS_CAPTION;
+                                    if (!IsZoomed(fg) || !hasCaption || (hasQuns && quns == QUNS_BUSY))
+                                        return true;
                                 }
                             }
                         }

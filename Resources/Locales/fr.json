@@ -421,5 +421,7 @@
   "settings.peekStyle.cards": "Cartes",
   "settings.peekStyle.split": "Scindé",
   "settings.hoverDelay.title": "Délai au survol",
-  "settings.hoverDelay.desc": "Temps d'attente sur une icône Bin avant d'ouvrir l'aperçu ou le panneau (100–800 ms)"
+  "settings.hoverDelay.desc": "Temps d'attente sur une icône Bin avant d'ouvrir l'aperçu ou le panneau (100–800 ms)",
+  "settings.anchorPill.title": "Afficher l'indicateur d'ancrage du panneau",
+  "settings.anchorPill.desc": "Affiche un repère d'accentuation subtil au bord du panneau aligné sur son icône Bin"
 }

@@ -421,5 +421,7 @@
   "settings.peekStyle.cards": "카드",
   "settings.peekStyle.split": "분할",
   "settings.hoverDelay.title": "호버 지연 시간",
-  "settings.hoverDelay.desc": "작업 표시줄 Bin 아이콘에 마우스를 올린 후 열리기까지의 대기 시간 (100–800 ms)"
+  "settings.hoverDelay.desc": "작업 표시줄 Bin 아이콘에 마우스를 올린 후 열리기까지의 대기 시간 (100–800 ms)",
+  "settings.anchorPill.title": "플라이아웃 앵커 표시기 표시",
+  "settings.anchorPill.desc": "작업 표시줄 Bin 아이콘 위치에 맞춰 플라이아웃 가장자리에 은은한 강조 막대를 표시합니다"
 }

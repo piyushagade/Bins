@@ -421,5 +421,7 @@
   "settings.peekStyle.cards": "Karten",
   "settings.peekStyle.split": "Geteilt",
   "settings.hoverDelay.title": "Hover-Verzögerung",
-  "settings.hoverDelay.desc": "Wartezeit beim Zeigen auf ein Bin-Symbol, bevor Vorschau oder Flyout öffnet (100–800 ms)"
+  "settings.hoverDelay.desc": "Wartezeit beim Zeigen auf ein Bin-Symbol, bevor Vorschau oder Flyout öffnet (100–800 ms)",
+  "settings.anchorPill.title": "Flyout-Ankerindikator anzeigen",
+  "settings.anchorPill.desc": "Zeigt eine dezente Akzentleiste am Flyout-Rand passend zum Taskleistensymbol an"
 }

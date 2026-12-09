@@ -198,6 +198,7 @@ namespace WinBins.Views
         private TextBlock _globalSearchHotkeyLabel;
         private Button _clearGlobalSearchHotkeyBtn;
         private CheckBox _closeOnLaunchToggle;
+        private CheckBox _showFlyoutAnchorPillToggle;
         private CheckBox _hideRunningAppsGlobalToggle;
         private CheckBox _minimizeToTrayToggle;
         private CheckBox _startupToggle;
@@ -681,6 +682,8 @@ namespace WinBins.Views
                     }
 
                     _closeOnLaunchToggle.IsChecked = _configService.Current.ClosePopupOnLaunch;
+                    if (_showFlyoutAnchorPillToggle != null)
+                        _showFlyoutAnchorPillToggle.IsChecked = _configService.Current.ShowFlyoutAnchorPill;
                     if (_hideRunningAppsGlobalToggle != null)
                     {
                         _hideRunningAppsGlobalToggle.IsChecked = _configService.Current.HideRunningAppsOnTaskbar;
@@ -2875,6 +2878,15 @@ namespace WinBins.Views
                 L.T("settings.closeOnLaunch.desc"),
                 _closeOnLaunchToggle));
 
+            _showFlyoutAnchorPillToggle = FluentTheme.CreateToggleCheckBox(null, true);
+            _showFlyoutAnchorPillToggle.Checked += GlobalSetting_Changed;
+            _showFlyoutAnchorPillToggle.Unchecked += GlobalSetting_Changed;
+            panel.Children.Add(CreateSettingsCard(
+                "\uE70D",
+                L.T("settings.anchorPill.title"),
+                L.T("settings.anchorPill.desc"),
+                _showFlyoutAnchorPillToggle));
+
             _hideRunningAppsGlobalToggle = FluentTheme.CreateToggleCheckBox(null, false);
             _hideRunningAppsGlobalToggle.Checked += GlobalSetting_Changed;
             _hideRunningAppsGlobalToggle.Unchecked += GlobalSetting_Changed;
@@ -3630,9 +3642,20 @@ namespace WinBins.Views
             {
                 new ReleaseNotesEntry
                 {
+                    Version = "v1.9.1",
+                    Headline = "Flyout Anchor Indicator, Hover Delay & Auto-Hide Polish",
+                    IsLatest = true,
+                    Highlights = new[]
+                    {
+                        "Added a subtle accent anchor indicator pill along the flyout edge aligned with its pinned taskbar Bin icon (configurable in Settings).",
+                        "Added configurable hover delay (100–800 ms) and further auto-hide taskbar, Stash widget, and running-indicator overlay reliability fixes across all 9 languages."
+                    }
+                },
+                new ReleaseNotesEntry
+                {
                     Version = "v1.9.0",
                     Headline = "1-Click In-App Auto-Updater, Multi-Monitor & Auto-Hide Taskbar",
-                    IsLatest = true,
+                    IsLatest = false,
                     Highlights = new[]
                     {
                         "Added a built-in 1-click Auto-Updater with a Fluent download progress dialog so you can update Bins directly inside the app.",
@@ -7311,6 +7334,10 @@ namespace WinBins.Views
             }
 
             _configService.Current.ClosePopupOnLaunch = _closeOnLaunchToggle.IsChecked == true;
+            if (_showFlyoutAnchorPillToggle != null)
+            {
+                _configService.Current.ShowFlyoutAnchorPill = _showFlyoutAnchorPillToggle.IsChecked == true;
+            }
             _configService.Current.MinimizeToTrayOnClose = _minimizeToTrayToggle.IsChecked == true;
             _configService.Current.LaunchAtStartup = _startupToggle.IsChecked == true;
             if (_showPinGuideToggle != null)
