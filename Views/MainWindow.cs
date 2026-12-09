@@ -3642,9 +3642,20 @@ namespace WinBins.Views
             {
                 new ReleaseNotesEntry
                 {
+                    Version = "v1.9.2",
+                    Headline = "Dedicated Mouse Hook Thread & Async Explorer Sync",
+                    IsLatest = true,
+                    Highlights = new[]
+                    {
+                        "Moved the Shelf low-level mouse hook onto a dedicated Win32 message-pump thread to eliminate any mouse stutter during UI activity.",
+                        "Moved File Explorer open-folder enumeration off the UI thread with background caching for smoother, stutter-free running-app taskbar syncing."
+                    }
+                },
+                new ReleaseNotesEntry
+                {
                     Version = "v1.9.1",
                     Headline = "Flyout Anchor Indicator, Hover Delay & Auto-Hide Polish",
-                    IsLatest = true,
+                    IsLatest = false,
                     Highlights = new[]
                     {
                         "Added a subtle accent anchor indicator pill along the flyout edge aligned with its pinned taskbar Bin icon (configurable in Settings).",

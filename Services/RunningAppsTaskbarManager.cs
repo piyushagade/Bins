@@ -104,9 +104,85 @@ namespace WinBins.Services
         private IntPtr _lastNotifiedFgHwnd = IntPtr.Zero;
         private string _pendingBinFolderLaunchPath;
         private int _pendingBinFolderLaunchTick;
+        private readonly object _explorerFoldersLock = new object();
+        private Dictionary<IntPtr, string> _cachedExplorerFolders = new Dictionary<IntPtr, string>();
+        private int _lastExplorerFoldersScanTick;
+        private volatile bool _explorerFoldersRefreshInFlight;
         private bool _disposed;
 
         public event Action RunningStateChanged;
+
+        private Dictionary<IntPtr, string> GetCachedExplorerFolderPathsByHwnd(bool forceRefresh = false)
+        {
+            Dictionary<IntPtr, string> snapshot;
+            bool shouldRefresh;
+            int now = Environment.TickCount;
+            lock (_explorerFoldersLock)
+            {
+                snapshot = _cachedExplorerFolders;
+                shouldRefresh = !_explorerFoldersRefreshInFlight &&
+                                (forceRefresh ||
+                                 _lastExplorerFoldersScanTick == 0 ||
+                                 Math.Abs(now - _lastExplorerFoldersScanTick) >= 1200);
+                if (shouldRefresh)
+                {
+                    _explorerFoldersRefreshInFlight = true;
+                }
+            }
+
+            if (shouldRefresh && !_disposed)
+            {
+                System.Threading.Tasks.Task.Run(() =>
+                {
+                    try
+                    {
+                        Dictionary<IntPtr, string> fresh = GetOpenExplorerFolderPathsByHwnd();
+                        bool changed;
+                        lock (_explorerFoldersLock)
+                        {
+                            changed = !AreExplorerFolderMapsEqual(_cachedExplorerFolders, fresh);
+                            _cachedExplorerFolders = fresh;
+                            _lastExplorerFoldersScanTick = Environment.TickCount;
+                        }
+
+                        if (changed && !_disposed)
+                        {
+                            _dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+                            {
+                                if (!_disposed)
+                                    SyncRunningWindows();
+                            }));
+                        }
+                    }
+                    catch
+                    {
+                    }
+                    finally
+                    {
+                        _explorerFoldersRefreshInFlight = false;
+                    }
+                });
+            }
+
+            return snapshot;
+        }
+
+        private static bool AreExplorerFolderMapsEqual(Dictionary<IntPtr, string> a, Dictionary<IntPtr, string> b)
+        {
+            if (ReferenceEquals(a, b))
+                return true;
+            if (a == null || b == null || a.Count != b.Count)
+                return false;
+            foreach (var kv in a)
+            {
+                if (!b.TryGetValue(kv.Key, out string val) ||
+                    !string.Equals(kv.Value, val, StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
 
         public void NotifyFolderLaunchedFromBin(BinGroup bin, BinItem item)
         {
@@ -121,12 +197,12 @@ namespace WinBins.Services
             _pendingBinFolderLaunchTick = Environment.TickCount;
 
             // Follow up shortly after launch so Shell.Application.Windows() LocationURL is confirmed
-            // without waiting for the 3-second poll timer.
-            ScheduleOneShotSync(220);
-            ScheduleOneShotSync(520);
+            // asynchronously without waiting for the 3-second poll timer.
+            ScheduleOneShotExplorerRefresh(220);
+            ScheduleOneShotExplorerRefresh(520);
         }
 
-        private void ScheduleOneShotSync(int delayMs)
+        private void ScheduleOneShotExplorerRefresh(int delayMs)
         {
             var timer = new DispatcherTimer(DispatcherPriority.Normal, _dispatcher)
             {
@@ -136,7 +212,10 @@ namespace WinBins.Services
             {
                 timer.Stop();
                 if (!_disposed)
+                {
+                    GetCachedExplorerFolderPathsByHwnd(forceRefresh: true);
                     SyncRunningWindows();
+                }
             };
             timer.Start();
         }
@@ -648,7 +727,7 @@ namespace WinBins.Services
                 var pidExeCache = new Dictionary<uint, string>();
                 Dictionary<IntPtr, string> explorerFoldersCache = null;
                 Func<Dictionary<IntPtr, string>> getExplorerFolders = () =>
-                    explorerFoldersCache ?? (explorerFoldersCache = GetOpenExplorerFolderPathsByHwnd());
+                    explorerFoldersCache ?? (explorerFoldersCache = GetCachedExplorerFolderPathsByHwnd());
 
                 // 1. Prune closed/hidden windows and restore any previously hidden windows that are no longer targeted
                 if (_hiddenHwnds.Count > 0)
@@ -845,7 +924,7 @@ namespace WinBins.Services
             var pidExeCache = new Dictionary<uint, string>();
             Dictionary<IntPtr, string> explorerFoldersCache = null;
             Func<Dictionary<IntPtr, string>> getExplorerFolders = () =>
-                explorerFoldersCache ?? (explorerFoldersCache = GetOpenExplorerFolderPathsByHwnd());
+                explorerFoldersCache ?? (explorerFoldersCache = GetCachedExplorerFolderPathsByHwnd());
 
             try
             {
@@ -986,7 +1065,7 @@ namespace WinBins.Services
             var pidExeCache = new Dictionary<uint, string>();
             Dictionary<IntPtr, string> explorerFoldersCache = null;
             Func<Dictionary<IntPtr, string>> getExplorerFolders = () =>
-                explorerFoldersCache ?? (explorerFoldersCache = GetOpenExplorerFolderPathsByHwnd());
+                explorerFoldersCache ?? (explorerFoldersCache = GetCachedExplorerFolderPathsByHwnd());
 
             try
             {
@@ -1091,7 +1170,7 @@ namespace WinBins.Services
             var pidExeCache = new Dictionary<uint, string>();
             Dictionary<IntPtr, string> explorerFoldersCache = null;
             Func<Dictionary<IntPtr, string>> getExplorerFolders = () =>
-                explorerFoldersCache ?? (explorerFoldersCache = GetOpenExplorerFolderPathsByHwnd());
+                explorerFoldersCache ?? (explorerFoldersCache = GetCachedExplorerFolderPathsByHwnd());
 
             try
             {

@@ -77,7 +77,7 @@
       badge: "Smart Live",
       tabs: {
         Downloads: [
-          { name: "Bins-1.9.1.exe", glyph: "EXE", color: "#0EA5E9" },
+          { name: "Bins-1.9.2.exe", glyph: "EXE", color: "#0EA5E9" },
           { name: "Invoice.pdf", glyph: "PDF", color: "#E11D48" },
           { name: "Assets.zip", glyph: "ZIP", color: "#D97706" },
           { name: "Mockup.png", glyph: "PNG", color: "#8B5CF6" },
@@ -388,7 +388,7 @@
   const copySilentLabel = document.getElementById("copySilentLabel");
   const silentCmdCode = document.getElementById("silentCmdCode");
   const downloadBtnLabel = document.getElementById("downloadBtnLabel");
-  let currentSilentCommand = ".\\Bins-Setup-1.9.1-x64.exe /SILENT /NORESTART";
+  let currentSilentCommand = ".\\Bins-Setup-1.9.2-x64.exe /SILENT /NORESTART";
 
   copySilentBtn?.addEventListener("click", () => {
     navigator.clipboard
