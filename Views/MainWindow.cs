@@ -1203,11 +1203,11 @@ namespace WinBins.Views
             actionRow.Children.Add(_addToTaskbarBtn);
 
             _pinGuideBtn = FluentTheme.CreateButton(
-                "How to pin",
+                L.T("bin.howToPin"),
                 padding: new Thickness(11, 7, 12, 7),
                 iconGlyph: "\uE718");
             _pinGuideBtn.Margin = new Thickness(0, 0, 8, 0);
-            _pinGuideBtn.ToolTip = "How to lock this Bin's taskbar position and hide its hover preview";
+            _pinGuideBtn.ToolTip = L.T("bin.howToPinTooltip");
             _pinGuideBtn.Click += (_, __) => ShowTaskbarPinGuide(_selectedBin, forceShow: true);
             actionRow.Children.Add(_pinGuideBtn);
 
@@ -3622,7 +3622,7 @@ namespace WinBins.Views
 
             panel.Children.Add(new TextBlock
             {
-                Text = "What's New",
+                Text = L.T("nav.whatsNew"),
                 FontFamily = FluentTheme.DisplayFont,
                 FontSize = 22,
                 FontWeight = FontWeights.SemiBold,
@@ -3632,7 +3632,7 @@ namespace WinBins.Views
 
             panel.Children.Add(new TextBlock
             {
-                Text = "Feature additions and improvements across Bins for Windows 11 releases.",
+                Text = L.T("whatsNew.subtitle"),
                 FontSize = 13,
                 Foreground = FluentTheme.TextSecondary,
                 Margin = new Thickness(0, 0, 0, 18)
@@ -3642,9 +3642,19 @@ namespace WinBins.Views
             {
                 new ReleaseNotesEntry
                 {
+                    Version = "v1.9.3",
+                    Headline = "Taskbar Pin Guide & What's New Localization",
+                    IsLatest = true,
+                    Highlights = new[]
+                    {
+                        "Localized the 'Pin Bin to Taskbar' guide dialog, 'How to pin' controls, and What's New labels across all 9 built-in languages."
+                    }
+                },
+                new ReleaseNotesEntry
+                {
                     Version = "v1.9.2",
                     Headline = "Dedicated Mouse Hook Thread & Async Explorer Sync",
-                    IsLatest = true,
+                    IsLatest = false,
                     Highlights = new[]
                     {
                         "Moved the Shelf low-level mouse hook onto a dedicated Win32 message-pump thread to eliminate any mouse stutter during UI activity.",
@@ -4024,7 +4034,7 @@ namespace WinBins.Views
                         VerticalAlignment = VerticalAlignment.Center,
                         Child = new TextBlock
                         {
-                            Text = "Latest",
+                            Text = L.T("whatsNew.latest"),
                             FontSize = 11,
                             FontWeight = FontWeights.SemiBold,
                             Foreground = FluentTheme.AccentInkBrush

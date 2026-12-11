@@ -45,7 +45,7 @@ namespace WinBins.Views
             _taskbarManager = taskbarManager;
             _bin = bin;
 
-            Title = "Pin Bin to Taskbar";
+            Title = L.T("pinGuide.windowTitle");
             Width = 460;
             SizeToContent = SizeToContent.Height;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -141,7 +141,7 @@ namespace WinBins.Views
             Grid.SetColumn(_titleBlock, 1);
             headerGrid.Children.Add(_titleBlock);
 
-            var closeBtn = FluentTheme.CreateIconButton("\uE711", "Close", size: 28, iconSize: 11);
+            var closeBtn = FluentTheme.CreateIconButton("\uE711", L.T("common.close"), size: 28, iconSize: 11);
             closeBtn.Margin = new Thickness(8, -4, -6, 0);
             closeBtn.Click += (_, __) => Close();
             Grid.SetColumn(closeBtn, 2);
@@ -213,7 +213,7 @@ namespace WinBins.Views
             // Why consider pinning?
             bodyStack.Children.Add(new TextBlock
             {
-                Text = "Why pin your bin?",
+                Text = L.T("pinGuide.whyTitle"),
                 FontSize = 12,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = FluentTheme.TextMuted,
@@ -222,13 +222,13 @@ namespace WinBins.Views
 
             bodyStack.Children.Add(CreateBenefitRow(
                 "\uE840",
-                "Remembers taskbar location",
-                "Windows 11 only saves rearranged taskbar positions across restarts for pinned icons."));
+                L.T("pinGuide.benefitLocationTitle"),
+                L.T("pinGuide.benefitLocationDesc")));
 
             bodyStack.Children.Add(CreateBenefitRow(
                 "\uED1A",
-                "Hides window hover preview",
-                "Once pinned, Bins removes the temporary background window so hovering won't pop up a preview card.",
+                L.T("pinGuide.benefitPreviewTitle"),
+                L.T("pinGuide.benefitPreviewDesc"),
                 isLast: true));
 
             Grid.SetRow(bodyStack, 0);
@@ -246,14 +246,14 @@ namespace WinBins.Views
 
             var footerDock = new DockPanel { LastChildFill = true };
 
-            _primaryBtn = FluentTheme.CreateButton("Got it", isPrimary: true, padding: new Thickness(22, 6, 22, 6));
+            _primaryBtn = FluentTheme.CreateButton(L.T("pinGuide.gotIt"), isPrimary: true, padding: new Thickness(22, 6, 22, 6));
             _primaryBtn.MinWidth = 88;
             _primaryBtn.Click += (_, __) => Close();
             DockPanel.SetDock(_primaryBtn, Dock.Right);
             footerDock.Children.Add(_primaryBtn);
 
             bool currentlyHidden = _configService.Current?.HidePinToTaskbarPrompt ?? false;
-            _dontShowAgainCheck = FluentTheme.CreateTickCheckBox("Don't show again", currentlyHidden);
+            _dontShowAgainCheck = FluentTheme.CreateTickCheckBox(L.T("pinGuide.dontShowAgain"), currentlyHidden);
             _dontShowAgainCheck.VerticalAlignment = VerticalAlignment.Center;
             _dontShowAgainCheck.Checked += DontShowAgain_Changed;
             _dontShowAgainCheck.Unchecked += DontShowAgain_Changed;
@@ -295,29 +295,29 @@ namespace WinBins.Views
 
             if (isPinned)
             {
-                _titleBlock.Text = $"\"{name}\" is pinned";
-                _introBlock.Text = $"\"{name}\" is now pinned directly to your Windows 11 Taskbar.";
+                _titleBlock.Text = L.T("pinGuide.pinnedTitle", name);
+                _introBlock.Text = L.T("pinGuide.pinnedIntro", name);
 
                 _stepCard.Background = FluentTheme.BrushFromHex("#146CCB5F");
                 _stepCard.BorderBrush = FluentTheme.BrushFromHex("#406CCB5F");
                 _stepGlyph.Text = "\uE73E";
                 _stepGlyph.Foreground = FluentTheme.SuccessBrush;
-                _stepTitle.Text = "All set — taskbar location locked";
-                _stepDetail.Text = "You can drag this icon anywhere on your taskbar. Windows will remember its spot and won't show a window preview on hover.";
-                _primaryBtn.Content = "Done";
+                _stepTitle.Text = L.T("pinGuide.pinnedStepTitle");
+                _stepDetail.Text = L.T("pinGuide.pinnedStepDetail");
+                _primaryBtn.Content = L.T("pinGuide.done");
             }
             else
             {
-                _titleBlock.Text = $"Pin \"{name}\" to taskbar";
-                _introBlock.Text = $"\"{name}\" has been placed on your taskbar. Because Windows 11 blocks apps from pinning icons automatically, complete one quick step:";
+                _titleBlock.Text = L.T("pinGuide.unpinnedTitle", name);
+                _introBlock.Text = L.T("pinGuide.unpinnedIntro", name);
 
                 _stepCard.Background = FluentTheme.BrushFromHex("#1460CDFF");
                 _stepCard.BorderBrush = FluentTheme.BrushFromHex("#3860CDFF");
                 _stepGlyph.Text = "\uE718";
                 _stepGlyph.Foreground = FluentTheme.AccentBrush;
-                _stepTitle.Text = $"Right-click \"{name}\" on your taskbar → Pin to taskbar";
-                _stepDetail.Text = "You can do this right now while this window is open, then drag the icon to your preferred spot.";
-                _primaryBtn.Content = "Got it";
+                _stepTitle.Text = L.T("pinGuide.unpinnedStepTitle", name);
+                _stepDetail.Text = L.T("pinGuide.unpinnedStepDetail");
+                _primaryBtn.Content = L.T("pinGuide.gotIt");
             }
         }
 
