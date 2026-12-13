@@ -48,20 +48,6 @@ if ($Package) {
         throw "Packaging requires -Configuration Release."
     }
 
-    $isccCandidates = @(
-        "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
-        "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
-        "C:\Program Files\Inno Setup 6\ISCC.exe"
-    )
-    $iscc = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
-    if (-not $iscc) {
-        $cmd = Get-Command ISCC.exe -ErrorAction SilentlyContinue
-        if ($cmd) { $iscc = $cmd.Source }
-    }
-    if (-not $iscc) {
-        throw "Inno Setup 6 (ISCC.exe) was not found. Install it with: winget install JRSoftware.InnoSetup"
-    }
-
     $asmInfo = Get-Content (Join-Path $PSScriptRoot "Properties\AssemblyInfo.cs") -Raw
     if ($asmInfo -match 'public const string Current = "([^"]+)"') {
         $version = $Matches[1]
@@ -69,14 +55,10 @@ if ($Package) {
         throw "Could not determine AppVersion.Current from Properties\AssemblyInfo.cs."
     }
 
-    $iss = Join-Path $PSScriptRoot "installer\Bins.iss"
-    & $iscc "/DMyAppVersion=$version" $iss
-    if ($LASTEXITCODE -ne 0) {
-        exit $LASTEXITCODE
-    }
+    $distDir = Join-Path $PSScriptRoot "dist"
+    New-Item -ItemType Directory -Force -Path $distDir | Out-Null
 
-    $setupExe = Join-Path $PSScriptRoot "dist\Bins-Setup-$version-x64.exe"
-    $portableZip = Join-Path $PSScriptRoot "dist\Bins-Portable-$version-x64.zip"
+    $portableZip = Join-Path $distDir "Bins-Portable-$version-x64.zip"
     if (Test-Path $portableZip) { Remove-Item -Force $portableZip }
     Compress-Archive -Path @(
         (Join-Path $PSScriptRoot "bin\Release\Bins.exe"),
@@ -84,9 +66,22 @@ if ($Package) {
         (Join-Path $PSScriptRoot "README.md")
     ) -DestinationPath $portableZip -CompressionLevel Optimal
 
+    $setupDir = Join-Path $PSScriptRoot "installer\BinsSetup"
+    $payloadZip = Join-Path $setupDir "payload.zip"
+    Copy-Item -Force $portableZip $payloadZip
+
+    $setupProj = Join-Path $setupDir "BinsSetup.csproj"
+    & $msbuild $setupProj /p:Configuration=Release /p:Platform=x64 /v:minimal
+    if ($LASTEXITCODE -ne 0) {
+        exit $LASTEXITCODE
+    }
+
+    $setupExe = Join-Path $distDir "Bins-Setup-$version-x64.exe"
+    Copy-Item -Force (Join-Path $setupDir "bin\Release\BinsSetup.exe") $setupExe
+
     $hash = (Get-FileHash -Path $setupExe -Algorithm SHA256).Hash
     $zipHash = (Get-FileHash -Path $portableZip -Algorithm SHA256).Hash
-    $shaFile = Join-Path $PSScriptRoot "dist\SHA256SUMS.txt"
+    $shaFile = Join-Path $distDir "SHA256SUMS.txt"
     @(
         "$hash  Bins-Setup-$version-x64.exe"
         "$zipHash  Bins-Portable-$version-x64.zip"

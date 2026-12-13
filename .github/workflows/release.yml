@@ -56,41 +56,26 @@ jobs:
         run: |
           msbuild Bins.csproj /p:Configuration=Release /p:Platform=x64 /v:minimal
 
-      - name: Ensure Inno Setup 6
-        shell: pwsh
-        run: |
-          $iscc = @(
-            "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
-            "C:\Program Files\Inno Setup 6\ISCC.exe"
-          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
-          if (-not $iscc) {
-            choco install innosetup -y --no-progress
-          }
-
-      - name: Compile Inno Setup installer
+      - name: Package Portable ZIP and Fluent Setup EXE
         id: installer
         shell: pwsh
         run: |
           $ver = "${{ steps.version.outputs.value }}"
-          $iscc = @(
-            "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
-            "C:\Program Files\Inno Setup 6\ISCC.exe"
-          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
-          if (-not $iscc) {
-            $iscc = (Get-Command ISCC.exe).Source
-          }
-
-          & $iscc "/DMyAppVersion=$ver" "installer\Bins.iss"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-          $setupPath = "dist\Bins-Setup-$ver-x64.exe"
-          if (-not (Test-Path $setupPath)) {
-            throw "Expected installer not found at $setupPath"
-          }
+          New-Item -ItemType Directory -Force -Path "dist" | Out-Null
 
           $portablePath = "dist\Bins-Portable-$ver-x64.zip"
           if (Test-Path $portablePath) { Remove-Item -Force $portablePath }
           Compress-Archive -Path @("bin\Release\Bins.exe", "app.ico", "README.md") -DestinationPath $portablePath -CompressionLevel Optimal
+
+          Copy-Item -Force $portablePath "installer\BinsSetup\payload.zip"
+          msbuild installer\BinsSetup\BinsSetup.csproj /p:Configuration=Release /p:Platform=x64 /v:minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $setupPath = "dist\Bins-Setup-$ver-x64.exe"
+          Copy-Item -Force "installer\BinsSetup\bin\Release\BinsSetup.exe" $setupPath
+          if (-not (Test-Path $setupPath)) {
+            throw "Expected installer not found at $setupPath"
+          }
 
           $sha = (Get-FileHash -Path $setupPath -Algorithm SHA256).Hash
           $portableSha = (Get-FileHash -Path $portablePath -Algorithm SHA256).Hash

@@ -3642,9 +3642,20 @@ namespace WinBins.Views
             {
                 new ReleaseNotesEntry
                 {
+                    Version = "v1.9.4",
+                    Headline = "New Single-Screen Fluent Installer & Wake/Unlock Taskbar Fix",
+                    IsLatest = true,
+                    Highlights = new[]
+                    {
+                        "Replaced the legacy wizard with a sleek, 900 KB single-screen frameless dark WPF installer & uninstaller (full silent & 1-click auto-updater support).",
+                        "Added session unlock and sleep/resume hooks plus periodic taskbar re-assertion so binned apps stay cleanly tucked inside their Bin after waking or badge updates."
+                    }
+                },
+                new ReleaseNotesEntry
+                {
                     Version = "v1.9.3",
                     Headline = "Taskbar Pin Guide & What's New Localization",
-                    IsLatest = true,
+                    IsLatest = false,
                     Highlights = new[]
                     {
                         "Localized the 'Pin Bin to Taskbar' guide dialog, 'How to pin' controls, and What's New labels across all 9 built-in languages."

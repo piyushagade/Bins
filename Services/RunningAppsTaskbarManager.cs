@@ -83,6 +83,8 @@ namespace WinBins.Services
         private readonly HashSet<IntPtr> _hiddenHwnds = new HashSet<IntPtr>();
         private readonly Win32Interop.WinEventDelegate _winEventProc;
         private readonly Win32Interop.LowLevelKeyboardProc _keyboardProc;
+        private readonly Microsoft.Win32.SessionSwitchEventHandler _sessionSwitchHandler;
+        private readonly Microsoft.Win32.PowerModeChangedEventHandler _powerModeChangedHandler;
 
         private IntPtr _showHook = IntPtr.Zero;
         private IntPtr _foregroundHook = IntPtr.Zero;
@@ -249,8 +251,27 @@ namespace WinBins.Services
             {
                 Interval = TimeSpan.FromMilliseconds(3000)
             };
-            _pollTimer.Tick += (_, __) => SyncRunningWindows();
+            // Periodically re-assert DeleteTab so apps that re-register taskbar buttons (e.g. Edge/Outlook
+            // badge/flash updates, wake from sleep, lock/unlock, or display changes) stay tucked inside their Bin.
+            _pollTimer.Tick += (_, __) => SyncRunningWindows(forceReassert: true);
             _pollTimer.Start();
+
+            _sessionSwitchHandler = (_, args) =>
+            {
+                if (!_disposed && args.Reason == Microsoft.Win32.SessionSwitchReason.SessionUnlock)
+                {
+                    _dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => SyncRunningWindows(forceReassert: true)));
+                }
+            };
+            _powerModeChangedHandler = (_, args) =>
+            {
+                if (!_disposed && args.Mode == Microsoft.Win32.PowerModes.Resume)
+                {
+                    _dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => SyncRunningWindows(forceReassert: true)));
+                }
+            };
+            try { Microsoft.Win32.SystemEvents.SessionSwitch += _sessionSwitchHandler; } catch { }
+            try { Microsoft.Win32.SystemEvents.PowerModeChanged += _powerModeChangedHandler; } catch { }
 
             InstallWinEventHooks();
             _dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => SyncRunningWindows()));
@@ -823,7 +844,7 @@ namespace WinBins.Services
                     return true;
                 }, IntPtr.Zero);
 
-                if (fgChanged || hiddenSetChanged || forceReassert)
+                if (fgChanged || hiddenSetChanged)
                 {
                     _lastNotifiedFgHwnd = currentFg;
                     RunningStateChanged?.Invoke();
@@ -1791,6 +1812,8 @@ namespace WinBins.Services
             try { _debounceTimer?.Stop(); } catch { }
             try { _pollTimer?.Stop(); } catch { }
             try { _switcherEndTimer?.Stop(); } catch { }
+            try { if (_sessionSwitchHandler != null) Microsoft.Win32.SystemEvents.SessionSwitch -= _sessionSwitchHandler; } catch { }
+            try { if (_powerModeChangedHandler != null) Microsoft.Win32.SystemEvents.PowerModeChanged -= _powerModeChangedHandler; } catch { }
 
             if (_keyboardHook != IntPtr.Zero)
             {
