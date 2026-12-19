@@ -3642,9 +3642,19 @@ namespace WinBins.Views
             {
                 new ReleaseNotesEntry
                 {
+                    Version = "v1.9.6",
+                    Headline = "Taskbar Hover Preview & Flyout Fix",
+                    IsLatest = true,
+                    Highlights = new[]
+                    {
+                        "Fixed clicking Windows 11 taskbar hover thumbnail previews, Quick Settings, or Notification Center from falsely restoring hidden binned apps to the taskbar."
+                    }
+                },
+                new ReleaseNotesEntry
+                {
                     Version = "v1.9.5",
                     Headline = "Polished Update Dialog, Shortcut Auto-Repair & Taskbar Fixes",
-                    IsLatest = true,
+                    IsLatest = false,
                     Highlights = new[]
                     {
                         "Redesigned the in-app Update Available dialog to render clean formatted release notes and a compact VirusTotal verification badge with a direct report link.",

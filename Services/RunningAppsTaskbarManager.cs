@@ -385,9 +385,10 @@ namespace WinBins.Services
             }
 
             // Windows 11 XAML Alt+Tab ("Task Switching"), Win+Tab ("Task View"), and Snap Assist use
-            // XamlExplorerHostIslandWindow, but Windows 11 ALSO reuses that same class for small
-            // non-foreground taskbar hover thumbnails, tooltips, and flyouts. Require foreground +
-            // switcher-sized bounds (or explicit switcher title) so hovering taskbar icons never triggers it.
+            // XamlExplorerHostIslandWindow, but Windows 11 ALSO reuses that same class (often with a
+            // full-monitor transparent HWND!) for taskbar hover thumbnail previews, Quick Settings, and
+            // Notification Center. Require foreground + explicit switcher title so clicking a taskbar
+            // thumbnail preview never triggers RestoreHiddenWindowsForSwitcher().
             if (string.Equals(cls, "XamlExplorerHostIslandWindow", StringComparison.OrdinalIgnoreCase))
             {
                 if (Win32Interop.GetForegroundWindow() != hwnd)
@@ -399,28 +400,9 @@ namespace WinBins.Services
 
                 if (title.IndexOf("Task Switching", StringComparison.OrdinalIgnoreCase) >= 0 ||
                     title.IndexOf("Task View", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    title.IndexOf("Snap", StringComparison.OrdinalIgnoreCase) >= 0)
+                    title.IndexOf("Snap Assist", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
                     return true;
-                }
-
-                // Fallback for localized Windows titles: real switchers / Snap Assist cover a large
-                // portion of the monitor, whereas taskbar hover previews and flyouts are small.
-                if (Win32Interop.GetWindowRect(hwnd, out Win32Interop.RECT wr))
-                {
-                    int w = wr.Right - wr.Left;
-                    int h = wr.Bottom - wr.Top;
-                    IntPtr hMon = Win32Interop.MonitorFromWindow(hwnd, Win32Interop.MONITOR_DEFAULTTONEAREST);
-                    var mi = new Win32Interop.MONITORINFO { cbSize = Marshal.SizeOf(typeof(Win32Interop.MONITORINFO)) };
-                    if (hMon != IntPtr.Zero && Win32Interop.GetMonitorInfoW(hMon, ref mi))
-                    {
-                        int monW = Math.Max(1, mi.rcMonitor.Right - mi.rcMonitor.Left);
-                        int monH = Math.Max(1, mi.rcMonitor.Bottom - mi.rcMonitor.Top);
-                        if (w >= monW * 0.35 && h >= monH * 0.25)
-                        {
-                            return true;
-                        }
-                    }
                 }
             }
 
