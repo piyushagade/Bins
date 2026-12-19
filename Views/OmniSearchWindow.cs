@@ -33,11 +33,14 @@ namespace WinBins.Views
 
         private readonly Border _outerBorder;
         private readonly TextBox _searchBox;
+        private readonly TextBlock _placeholderText;
         private readonly StackPanel _resultsPanel;
         private readonly ScrollViewer _resultsScroll;
         private readonly TextBlock _emptyStateText;
+        private readonly TextBlock _footerText;
 
         private readonly Action _themeChangedHandler;
+        private readonly Action _languageChangedHandler;
         private readonly List<SearchEntry> _currentEntries = new List<SearchEntry>();
         private int _selectedIndex = 0;
         private bool _suppressTextChanged;
@@ -93,7 +96,23 @@ namespace WinBins.Views
                 }));
             };
             FluentTheme.ThemeChanged += _themeChangedHandler;
-            Closed += (_, __) => FluentTheme.ThemeChanged -= _themeChangedHandler;
+            _languageChangedHandler = () =>
+            {
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    RefreshLocalization();
+                    if (IsVisible)
+                    {
+                        RebuildResults(_searchBox.Text);
+                    }
+                }));
+            };
+            LocalizationService.LanguageChanged += _languageChangedHandler;
+            Closed += (_, __) =>
+            {
+                FluentTheme.ThemeChanged -= _themeChangedHandler;
+                LocalizationService.LanguageChanged -= _languageChangedHandler;
+            };
 
             Deactivated += (_, __) => HideSearch();
             PreviewKeyDown += OnWindowPreviewKeyDown;
@@ -159,7 +178,7 @@ namespace WinBins.Views
                 BorderThickness = new Thickness(0),
                 VerticalContentAlignment = VerticalAlignment.Center
             };
-            var placeholderText = new TextBlock
+            _placeholderText = new TextBlock
             {
                 Text = L.T("omni.placeholder"),
                 FontSize = 14.5,
@@ -169,7 +188,7 @@ namespace WinBins.Views
             };
             _searchBox.TextChanged += (_, __) =>
             {
-                placeholderText.Visibility = string.IsNullOrEmpty(_searchBox.Text)
+                _placeholderText.Visibility = string.IsNullOrEmpty(_searchBox.Text)
                     ? Visibility.Visible
                     : Visibility.Collapsed;
                 if (!_suppressTextChanged)
@@ -177,7 +196,7 @@ namespace WinBins.Views
                     RebuildResults(_searchBox.Text);
                 }
             };
-            searchInputGrid.Children.Add(placeholderText);
+            searchInputGrid.Children.Add(_placeholderText);
             searchInputGrid.Children.Add(_searchBox);
             searchDock.Children.Add(searchInputGrid);
 
@@ -215,13 +234,13 @@ namespace WinBins.Views
                 CornerRadius = new CornerRadius(0, 0, 10, 10),
                 Padding = new Thickness(14, 7, 14, 7)
             };
-            var footerText = new TextBlock
+            _footerText = new TextBlock
             {
-                Text = "↑↓ Navigate   •   Enter Open / Focus   •   Shift+Enter New Window   •   Ctrl+Shift+Enter Run as Admin",
+                Text = L.T("omni.footerHint"),
                 FontSize = 11,
                 Foreground = FluentTheme.TextMuted
             };
-            footerBorder.Child = footerText;
+            footerBorder.Child = _footerText;
             rootStack.Children.Add(footerBorder);
 
             _outerBorder.Child = rootStack;
@@ -251,8 +270,16 @@ namespace WinBins.Views
             }
         }
 
+        public void RefreshLocalization()
+        {
+            _placeholderText.Text = L.T("omni.placeholder");
+            _emptyStateText.Text = L.T("omni.empty");
+            _footerText.Text = L.T("omni.footerHint");
+        }
+
         public void ShowSearch()
         {
+            RefreshLocalization();
             _suppressTextChanged = true;
             _searchBox.Text = string.Empty;
             _suppressTextChanged = false;
@@ -444,7 +471,7 @@ namespace WinBins.Views
                     Foreground = FluentTheme.AccentBrush,
                     VerticalAlignment = VerticalAlignment.Center,
                     Margin = new Thickness(6, 0, 0, 0),
-                    ToolTip = "Always runs as administrator"
+                    ToolTip = L.T("omni.runAsAdminTooltip")
                 });
             }
             textStack.Children.Add(nameRow);
@@ -495,7 +522,9 @@ namespace WinBins.Views
                             },
                             new TextBlock
                             {
-                                Text = entry.RunningWindows.Count > 1 ? $"{entry.RunningWindows.Count} open" : "Running",
+                                Text = entry.RunningWindows.Count > 1
+                                    ? L.T("omni.runningOpen", entry.RunningWindows.Count)
+                                    : L.T("omni.running"),
                                 FontSize = 10.5,
                                 Foreground = FluentTheme.TextSecondary
                             }

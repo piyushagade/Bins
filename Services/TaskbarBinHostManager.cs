@@ -325,6 +325,17 @@ namespace WinBins.Services
         {
             EnsureWindowClassRegistered();
 
+            // Automatically repair any stale pinned/Start Menu shortcuts pointing to a moved or deleted Bins.exe
+            _suppressWatcherEvents = true;
+            try
+            {
+                ShortcutService.RepairStalePinnedShortcuts();
+            }
+            finally
+            {
+                _suppressWatcherEvents = false;
+            }
+
             var bins = _configService.Current?.Bins ?? new List<BinGroup>();
             bool configChanged = false;
 
@@ -375,6 +386,23 @@ namespace WinBins.Services
                 }
                 fallbackIdx++;
                 RefreshBin(bin);
+            }
+
+            // Also refresh Jump Lists for any pinned Bins not currently enabled in the active profile so
+            // moving/updating Bins.exe never leaves stale Jump List targets on other profiles' pins.
+            var syncedIds = new HashSet<string>(
+                orderedActiveBins.Select(b => b.Id),
+                StringComparer.OrdinalIgnoreCase);
+            foreach (BinGroup otherBin in bins)
+            {
+                if (otherBin == null || string.IsNullOrWhiteSpace(otherBin.Id) || syncedIds.Contains(otherBin.Id))
+                    continue;
+                if (ShortcutService.IsBinPinnedOnTaskbar(otherBin))
+                {
+                    syncedIds.Add(otherBin.Id);
+                    string aumid = ShortcutService.ResolveActiveAppUserModelId(otherBin);
+                    JumpListService.SyncBinJumpList(_configService, _iconService, otherBin, aumid);
+                }
             }
 
             JumpListService.SyncManagerJumpList(_configService, _iconService);

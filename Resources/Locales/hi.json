@@ -444,5 +444,9 @@
   "pinGuide.benefitLocationDesc": "Windows 11 केवल पिन किए गए आइकनों के लिए पुनर्व्यवस्थित टास्कबार स्थिति सहेजता है।",
   "pinGuide.benefitPreviewTitle": "होवर पूर्वावलोकन छिपाता है",
   "pinGuide.benefitPreviewDesc": "पिन होने के बाद, Bins अस्थायी बैकग्राउंड विंडो हटा देता है ताकि होवर करने पर पूर्वावलोकन कार्ड न दिखे।",
-  "pinGuide.dontShowAgain": "दोबारा न दिखाएँ"
+  "pinGuide.dontShowAgain": "दोबारा न दिखाएँ",
+  "omni.footerHint": "↑↓ नेविगेट   •   Enter खोलें / फ़ोकस   •   Shift+Enter नई विंडो   •   Ctrl+Shift+Enter एडमिन के रूप में चलाएँ",
+  "omni.runAsAdminTooltip": "हमेशा व्यवस्थापक के रूप में चलता है",
+  "omni.running": "चल रहा है",
+  "omni.runningOpen": "{0} खुले"
 }

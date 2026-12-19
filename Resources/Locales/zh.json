@@ -444,5 +444,9 @@
   "pinGuide.benefitLocationDesc": "Windows 11 仅在重启后为已固定的图标保留重新排列的任务栏位置。",
   "pinGuide.benefitPreviewTitle": "隐藏窗口悬停预览",
   "pinGuide.benefitPreviewDesc": "固定后，Bins 会移除临时后台窗口，因此悬停时不会弹出预览卡片。",
-  "pinGuide.dontShowAgain": "不再显示"
+  "pinGuide.dontShowAgain": "不再显示",
+  "omni.footerHint": "↑↓ 导航   •   Enter 打开 / 聚焦   •   Shift+Enter 新窗口   •   Ctrl+Shift+Enter 以管理员身份运行",
+  "omni.runAsAdminTooltip": "始终以管理员身份运行",
+  "omni.running": "运行中",
+  "omni.runningOpen": "已打开 {0} 个"
 }

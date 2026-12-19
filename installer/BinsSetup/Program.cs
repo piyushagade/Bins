@@ -564,6 +564,7 @@ namespace BinsSetup
     internal static class InstallerEngine
     {
         private const string UninstallRegPath = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\" + Program.AppId;
+        private const string LegacyInnoUninstallRegPath = UninstallRegPath + "_is1";
         private const string RunRegPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
         public static string GetStartMenuShortcutPath() =>
@@ -614,6 +615,7 @@ namespace BinsSetup
             }
 
             onProgress?.Invoke(0.62, "Registering uninstaller…");
+            CleanupLegacyInnoInstall(installDir);
             string selfExe = Assembly.GetExecutingAssembly().Location;
             string uninstallerPath = Path.Combine(installDir, Program.UninstallerName);
             if (!string.Equals(selfExe, uninstallerPath, StringComparison.OrdinalIgnoreCase))
@@ -683,6 +685,7 @@ namespace BinsSetup
             try
             {
                 Registry.CurrentUser.DeleteSubKeyTree(UninstallRegPath, throwOnMissingSubKey: false);
+                Registry.CurrentUser.DeleteSubKeyTree(LegacyInnoUninstallRegPath, throwOnMissingSubKey: false);
             }
             catch { }
 
@@ -749,6 +752,30 @@ namespace BinsSetup
                 catch { }
             }
             Thread.Sleep(200);
+        }
+
+        private static void CleanupLegacyInnoInstall(string installDir)
+        {
+            try
+            {
+                Registry.CurrentUser.DeleteSubKeyTree(LegacyInnoUninstallRegPath, throwOnMissingSubKey: false);
+            }
+            catch { }
+
+            if (!Directory.Exists(installDir)) return;
+            foreach (string pattern in new[] { "unins*.exe", "unins*.dat", "unins*.msg" })
+            {
+                try
+                {
+                    foreach (string file in Directory.GetFiles(installDir, pattern))
+                    {
+                        if (string.Equals(Path.GetFileName(file), Program.UninstallerName, StringComparison.OrdinalIgnoreCase))
+                            continue;
+                        TryDeleteFile(file);
+                    }
+                }
+                catch { }
+            }
         }
 
         private static void TryDeleteFile(string path)

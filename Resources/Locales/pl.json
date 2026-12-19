@@ -440,5 +440,9 @@
   "pinGuide.benefitLocationDesc": "Windows 11 zapisuje zmienioną kolejność ikon na pasku zadań między uruchomieniami tylko dla przypiętych ikon.",
   "pinGuide.benefitPreviewTitle": "Ukrywa podgląd okna po najechaniu",
   "pinGuide.benefitPreviewDesc": "Po przypięciu Bins usuwa tymczasowe okno w tle, więc najechanie kursorem nie wyświetli karty podglądu.",
-  "pinGuide.dontShowAgain": "Nie pokazuj ponownie"
+  "pinGuide.dontShowAgain": "Nie pokazuj ponownie",
+  "omni.footerHint": "↑↓ Nawigacja   •   Enter Otwórz / Aktywuj   •   Shift+Enter Nowe okno   •   Ctrl+Shift+Enter Uruchom jako admin",
+  "omni.runAsAdminTooltip": "Zawsze uruchamia się jako administrator",
+  "omni.running": "Uruchomiono",
+  "omni.runningOpen": "{0} otwarte"
 }

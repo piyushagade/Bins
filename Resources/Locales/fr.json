@@ -444,5 +444,9 @@
   "pinGuide.benefitLocationDesc": "Windows 11 ne conserve l'ordre des icônes après un redémarrage que pour les icônes épinglées.",
   "pinGuide.benefitPreviewTitle": "Masque l'aperçu au survol",
   "pinGuide.benefitPreviewDesc": "Une fois épinglé, Bins supprime la fenêtre temporaire en arrière-plan pour éviter l'affichage d'une carte d'aperçu.",
-  "pinGuide.dontShowAgain": "Ne plus afficher"
+  "pinGuide.dontShowAgain": "Ne plus afficher",
+  "omni.footerHint": "↑↓ Naviguer   •   Entrée Ouvrir / Focus   •   Maj+Entrée Nouvelle fenêtre   •   Ctrl+Maj+Entrée Exécuter en admin",
+  "omni.runAsAdminTooltip": "Toujours exécuter en tant qu'administrateur",
+  "omni.running": "En cours",
+  "omni.runningOpen": "{0} ouvertes"
 }

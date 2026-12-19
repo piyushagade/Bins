@@ -444,5 +444,9 @@
   "pinGuide.benefitLocationDesc": "Windows 11 はピン留めされたアイコンのみ、再起動後も並べ替えたタスクバーの位置を保持します。",
   "pinGuide.benefitPreviewTitle": "ホバープレビューを非表示",
   "pinGuide.benefitPreviewDesc": "ピン留めすると一時的なバックグラウンドウィンドウが削除され、ホバー時にプレビューカードが表示されなくなります。",
-  "pinGuide.dontShowAgain": "今後表示しない"
+  "pinGuide.dontShowAgain": "今後表示しない",
+  "omni.footerHint": "↑↓ 移動   •   Enter 開く / フォーカス   •   Shift+Enter 新しいウィンドウ   •   Ctrl+Shift+Enter 管理者として実行",
+  "omni.runAsAdminTooltip": "常に管理者として実行",
+  "omni.running": "実行中",
+  "omni.runningOpen": "{0} 件起動中"
 }

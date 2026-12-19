@@ -410,6 +410,99 @@ namespace WinBins.Services
             return results;
         }
 
+        /// <summary>
+        /// Repairs any pinned taskbar or Start Menu Bins shortcut whose target Bins.exe was moved, deleted,
+        /// or differs from the currently running executable, preserving arguments, icon, and AUMID in-place.
+        /// </summary>
+        public static int RepairStalePinnedShortcuts()
+        {
+            int repaired = 0;
+            try
+            {
+                string currentExe = Assembly.GetExecutingAssembly().Location;
+                if (string.IsNullOrWhiteSpace(currentExe) || !File.Exists(currentExe))
+                    return 0;
+
+                string currentWorkDir = Path.GetDirectoryName(currentExe) ?? Environment.CurrentDirectory;
+                var candidateFiles = new List<string>();
+
+                string pinnedDir = GetUserPinnedTaskbarFolder();
+                if (Directory.Exists(pinnedDir))
+                {
+                    try { candidateFiles.AddRange(Directory.GetFiles(pinnedDir, "*.lnk")); } catch { }
+                }
+
+                string implicitDir = GetImplicitAppShortcutsFolder();
+                if (Directory.Exists(implicitDir))
+                {
+                    try
+                    {
+                        foreach (string subDir in Directory.GetDirectories(implicitDir))
+                        {
+                            try { candidateFiles.AddRange(Directory.GetFiles(subDir, "*.lnk")); } catch { }
+                        }
+                    }
+                    catch { }
+                }
+
+                string startMenuDir = GetStartMenuBinsFolder();
+                if (Directory.Exists(startMenuDir))
+                {
+                    try { candidateFiles.AddRange(Directory.GetFiles(startMenuDir, "*.lnk")); } catch { }
+                }
+
+                foreach (string lnkPath in candidateFiles)
+                {
+                    if (!TryReadWinBinsShortcutMetadata(lnkPath, out _, out _))
+                        continue;
+
+                    if (!TryReadShortcutDetails(lnkPath, out string targetPath, out _, out _))
+                        continue;
+
+                    bool targetMissing = string.IsNullOrWhiteSpace(targetPath) || !File.Exists(targetPath);
+                    bool targetDiffers = !string.Equals(targetPath, currentExe, StringComparison.OrdinalIgnoreCase);
+                    if (!targetMissing && !targetDiffers)
+                        continue;
+
+                    if (RepairShortcutTargetInPlace(lnkPath, currentExe, currentWorkDir))
+                    {
+                        repaired++;
+                    }
+                }
+
+                if (repaired > 0)
+                {
+                    InvalidatePinnedCache();
+                }
+            }
+            catch
+            {
+            }
+
+            return repaired;
+        }
+
+        private static bool RepairShortcutTargetInPlace(string lnkPath, string exePath, string workDir)
+        {
+            var link = (IShellLinkW)new ShellLinkCoClass();
+            try
+            {
+                ((IPersistFile)link).Load(lnkPath, 2); // STGM_READWRITE
+                link.SetPath(exePath);
+                link.SetWorkingDirectory(workDir);
+                ((IPersistFile)link).Save(lnkPath, true);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(link);
+            }
+        }
+
         public static bool TryResolveShortcutTarget(string lnkPath, out string targetPath, out string arguments)
         {
             return TryReadShortcutDetails(lnkPath, out targetPath, out arguments, out _);

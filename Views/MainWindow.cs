@@ -3642,9 +3642,21 @@ namespace WinBins.Views
             {
                 new ReleaseNotesEntry
                 {
+                    Version = "v1.9.5",
+                    Headline = "Polished Update Dialog, Shortcut Auto-Repair & Taskbar Fixes",
+                    IsLatest = true,
+                    Highlights = new[]
+                    {
+                        "Redesigned the in-app Update Available dialog to render clean formatted release notes and a compact VirusTotal verification badge with a direct report link.",
+                        "Automatically repairs stale pinned taskbar/Start Menu shortcuts and cross-profile Jump Lists whenever Bins.exe is moved or updated.",
+                        "Fixed Windows 11 taskbar hover previews and flyouts falsely triggering Alt+Tab window restoration, localized Omni-Search across all 9 languages, and cleaned up legacy Inno Setup uninstall entries on upgrade."
+                    }
+                },
+                new ReleaseNotesEntry
+                {
                     Version = "v1.9.4",
                     Headline = "New Single-Screen Fluent Installer & Wake/Unlock Taskbar Fix",
-                    IsLatest = true,
+                    IsLatest = false,
                     Highlights = new[]
                     {
                         "Replaced the legacy wizard with a sleek, 900 KB single-screen frameless dark WPF installer & uninstaller (full silent & 1-click auto-updater support).",

@@ -444,5 +444,9 @@
   "pinGuide.benefitLocationDesc": "Windows 11 speichert geänderte Taskleistenpositionen über Neustarts hinweg nur für angeheftete Symbole.",
   "pinGuide.benefitPreviewTitle": "Blendet die Fenstervorschau aus",
   "pinGuide.benefitPreviewDesc": "Nach dem Anheften entfernt Bins das temporäre Hintergrundfenster, sodass beim Daraufzeigen keine Vorschaukarte erscheint.",
-  "pinGuide.dontShowAgain": "Nicht mehr anzeigen"
+  "pinGuide.dontShowAgain": "Nicht mehr anzeigen",
+  "omni.footerHint": "↑↓ Navigieren   •   Enter Öffnen / Fokus   •   Shift+Enter Neues Fenster   •   Ctrl+Shift+Enter Als Admin ausführen",
+  "omni.runAsAdminTooltip": "Wird immer als Administrator ausgeführt",
+  "omni.running": "Aktiv",
+  "omni.runningOpen": "{0} offen"
 }

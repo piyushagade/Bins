@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -149,41 +152,157 @@ namespace WinBins.Views
             };
             body.Children.Add(versionLine);
 
-            // Optional release notes preview
+            // Optional formatted release notes & VirusTotal badge
             if (!string.IsNullOrWhiteSpace(_update.ReleaseNotes))
             {
-                string trimmedNotes = _update.ReleaseNotes.Trim();
-                if (trimmedNotes.Length > 1800)
+                ParsedReleaseNotes parsed = ParseReleaseNotes(_update.ReleaseNotes);
+
+                if (parsed.Items.Count > 0)
                 {
-                    trimmedNotes = trimmedNotes.Substring(0, 1800).TrimEnd() + "\n…";
+                    var notesCard = new Border
+                    {
+                        Background = FluentTheme.CardBg,
+                        BorderBrush = FluentTheme.SubtleBorder,
+                        BorderThickness = new Thickness(1),
+                        CornerRadius = new CornerRadius(6),
+                        Padding = new Thickness(12, 10, 12, 10),
+                        Margin = new Thickness(0, 14, 0, 0)
+                    };
+
+                    var notesScroll = new ScrollViewer
+                    {
+                        MaxHeight = 148,
+                        VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                        HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+                    };
+
+                    var notesStack = new StackPanel();
+                    for (int i = 0; i < parsed.Items.Count; i++)
+                    {
+                        ReleaseNoteItem item = parsed.Items[i];
+                        if (item.IsHeading)
+                        {
+                            notesStack.Children.Add(new TextBlock
+                            {
+                                Text = item.Text,
+                                FontSize = 12.5,
+                                FontWeight = FontWeights.SemiBold,
+                                Foreground = FluentTheme.TextPrimary,
+                                TextWrapping = TextWrapping.Wrap,
+                                Margin = new Thickness(0, i == 0 ? 0 : 8, 0, 4)
+                            });
+                        }
+                        else if (item.IsBullet)
+                        {
+                            var row = new Grid { Margin = new Thickness(0, 0, 0, 4) };
+                            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
+                            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+                            var bullet = new TextBlock
+                            {
+                                Text = "•",
+                                FontSize = 12,
+                                Foreground = FluentTheme.AccentBrush,
+                                VerticalAlignment = VerticalAlignment.Top
+                            };
+                            Grid.SetColumn(bullet, 0);
+                            row.Children.Add(bullet);
+
+                            var text = new TextBlock
+                            {
+                                Text = item.Text,
+                                FontSize = 12,
+                                Foreground = FluentTheme.TextSecondary,
+                                TextWrapping = TextWrapping.Wrap,
+                                LineHeight = 17
+                            };
+                            Grid.SetColumn(text, 1);
+                            row.Children.Add(text);
+
+                            notesStack.Children.Add(row);
+                        }
+                        else
+                        {
+                            notesStack.Children.Add(new TextBlock
+                            {
+                                Text = item.Text,
+                                FontSize = 12,
+                                Foreground = FluentTheme.TextSecondary,
+                                TextWrapping = TextWrapping.Wrap,
+                                LineHeight = 17,
+                                Margin = new Thickness(0, 0, 0, 5)
+                            });
+                        }
+                    }
+
+                    notesScroll.Content = notesStack;
+                    notesCard.Child = notesScroll;
+                    body.Children.Add(notesCard);
                 }
 
-                var notesCard = new Border
+                if (!string.IsNullOrWhiteSpace(parsed.VirusTotalSummary))
                 {
-                    Background = FluentTheme.CardBg,
-                    BorderBrush = FluentTheme.SubtleBorder,
-                    BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(6),
-                    Padding = new Thickness(12, 10, 12, 10),
-                    Margin = new Thickness(0, 14, 0, 0)
-                };
+                    bool isClean = parsed.VirusTotalSummary.StartsWith("0 /", StringComparison.OrdinalIgnoreCase)
+                                || parsed.VirusTotalSummary.StartsWith("0/", StringComparison.OrdinalIgnoreCase);
+                    Brush shieldBrush = isClean
+                        ? new SolidColorBrush(Color.FromRgb(0x34, 0xD3, 0x99))
+                        : FluentTheme.AccentBrush;
 
-                var notesScroll = new ScrollViewer
-                {
-                    MaxHeight = 132,
-                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
-                };
-                notesScroll.Content = new TextBlock
-                {
-                    Text = trimmedNotes,
-                    FontSize = 12,
-                    Foreground = FluentTheme.TextSecondary,
-                    TextWrapping = TextWrapping.Wrap,
-                    LineHeight = 18
-                };
-                notesCard.Child = notesScroll;
-                body.Children.Add(notesCard);
+                    var vtCard = new Border
+                    {
+                        Background = FluentTheme.CardBg,
+                        BorderBrush = FluentTheme.SubtleBorder,
+                        BorderThickness = new Thickness(1),
+                        CornerRadius = new CornerRadius(6),
+                        Padding = new Thickness(11, 7, 11, 7),
+                        Margin = new Thickness(0, 10, 0, 0)
+                    };
+
+                    var vtGrid = new Grid();
+                    vtGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    vtGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    vtGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                    var shieldIcon = FluentTheme.CreateFluentIcon("\uEA18", 13, shieldBrush);
+                    shieldIcon.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+                    shieldIcon.SetValue(FrameworkElement.MarginProperty, new Thickness(0, 0, 8, 0));
+                    Grid.SetColumn(shieldIcon, 0);
+                    vtGrid.Children.Add(shieldIcon);
+
+                    var vtText = new TextBlock
+                    {
+                        Text = "VirusTotal: " + parsed.VirusTotalSummary,
+                        FontSize = 12,
+                        Foreground = FluentTheme.TextSecondary,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        TextTrimming = TextTrimming.CharacterEllipsis
+                    };
+                    Grid.SetColumn(vtText, 1);
+                    vtGrid.Children.Add(vtText);
+
+                    if (!string.IsNullOrWhiteSpace(parsed.VirusTotalReportUrl))
+                    {
+                        string reportUrl = parsed.VirusTotalReportUrl;
+                        var linkBlock = new TextBlock
+                        {
+                            FontSize = 12,
+                            VerticalAlignment = VerticalAlignment.Center,
+                            Margin = new Thickness(10, 0, 0, 0)
+                        };
+                        var link = new Hyperlink(new Run("View report"))
+                        {
+                            Foreground = FluentTheme.AccentBrush,
+                            TextDecorations = null
+                        };
+                        link.Click += (_, __) => OpenExternalUrl(reportUrl);
+                        linkBlock.Inlines.Add(link);
+                        Grid.SetColumn(linkBlock, 2);
+                        vtGrid.Children.Add(linkBlock);
+                    }
+
+                    vtCard.Child = vtGrid;
+                    body.Children.Add(vtCard);
+                }
             }
 
             // Live download progress area
@@ -416,14 +535,19 @@ namespace WinBins.Views
 
         private void OpenReleasePage()
         {
-            if (string.IsNullOrWhiteSpace(_update.ReleaseUrl))
+            OpenExternalUrl(_update.ReleaseUrl);
+        }
+
+        private static void OpenExternalUrl(string url)
+        {
+            if (string.IsNullOrWhiteSpace(url))
                 return;
 
             try
             {
                 Process.Start(new ProcessStartInfo
                 {
-                    FileName = _update.ReleaseUrl,
+                    FileName = url,
                     UseShellExecute = true
                 });
             }
@@ -436,6 +560,146 @@ namespace WinBins.Views
         {
             double mb = bytes / (1024.0 * 1024.0);
             return $"{mb:0.0} MB";
+        }
+
+        private sealed class ReleaseNoteItem
+        {
+            public bool IsHeading { get; set; }
+            public bool IsBullet { get; set; }
+            public string Text { get; set; }
+        }
+
+        private sealed class ParsedReleaseNotes
+        {
+            public List<ReleaseNoteItem> Items { get; } = new List<ReleaseNoteItem>();
+            public string VirusTotalSummary { get; set; }
+            public string VirusTotalReportUrl { get; set; }
+        }
+
+        private static ParsedReleaseNotes ParseReleaseNotes(string raw)
+        {
+            var result = new ParsedReleaseNotes();
+            if (string.IsNullOrWhiteSpace(raw))
+                return result;
+
+            string[] lines = raw.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+            bool inSkippedSection = false;
+            bool foundSetupVtRow = false;
+
+            foreach (string rawLine in lines)
+            {
+                string line = rawLine.Trim();
+
+                // Extract VirusTotal summary from markdown table rows before skipping them
+                if (line.StartsWith("|", StringComparison.Ordinal) && line.EndsWith("|", StringComparison.Ordinal))
+                {
+                    string[] cols = line.Trim('|').Split('|');
+                    if (cols.Length >= 4)
+                    {
+                        string fileCol = cols[0].Trim().Trim('`');
+                        string resCol = cols[2].Trim();
+                        string repCol = cols[3].Trim();
+
+                        bool isVtResult = resCol.IndexOf("detection", StringComparison.OrdinalIgnoreCase) >= 0
+                                       || resCol.IndexOf("pending", StringComparison.OrdinalIgnoreCase) >= 0;
+                        if (isVtResult)
+                        {
+                            bool isSetupRow = fileCol.IndexOf("Setup", StringComparison.OrdinalIgnoreCase) >= 0;
+                            if (!foundSetupVtRow || isSetupRow)
+                            {
+                                result.VirusTotalSummary = resCol;
+                                Match urlMatch = Regex.Match(repCol, @"\((https?://[^)\s]+)\)");
+                                if (urlMatch.Success)
+                                    result.VirusTotalReportUrl = urlMatch.Groups[1].Value;
+                                if (isSetupRow)
+                                    foundSetupVtRow = true;
+                            }
+                        }
+                    }
+                    continue;
+                }
+
+                if (string.IsNullOrEmpty(line))
+                    continue;
+
+                // Heading detection
+                if (line.StartsWith("#", StringComparison.Ordinal))
+                {
+                    string headingText = line.TrimStart('#').Trim();
+                    if (string.IsNullOrEmpty(headingText))
+                        continue;
+
+                    if (headingText.IndexOf("VirusTotal", StringComparison.OrdinalIgnoreCase) >= 0
+                        || headingText.Equals("Verification", StringComparison.OrdinalIgnoreCase))
+                    {
+                        inSkippedSection = true;
+                        continue;
+                    }
+
+                    inSkippedSection = false;
+                    result.Items.Add(new ReleaseNoteItem
+                    {
+                        IsHeading = true,
+                        Text = CleanMarkdownInline(headingText)
+                    });
+                    continue;
+                }
+
+                if (inSkippedSection)
+                    continue;
+
+                // Skip noisy auto-generated Full Changelog compare link (View on GitHub button covers it)
+                if (Regex.IsMatch(line, @"^\*\*Full Changelog\*\*\s*:", RegexOptions.IgnoreCase)
+                    || line.StartsWith("Full Changelog:", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                // Bullet item
+                if (line.StartsWith("- ", StringComparison.Ordinal)
+                    || line.StartsWith("* ", StringComparison.Ordinal)
+                    || line.StartsWith("• ", StringComparison.Ordinal))
+                {
+                    string cleaned = CleanMarkdownInline(line.Substring(2).Trim());
+                    if (!string.IsNullOrWhiteSpace(cleaned))
+                    {
+                        result.Items.Add(new ReleaseNoteItem
+                        {
+                            IsBullet = true,
+                            Text = cleaned
+                        });
+                    }
+                    continue;
+                }
+
+                string paragraph = CleanMarkdownInline(line);
+                if (!string.IsNullOrWhiteSpace(paragraph))
+                {
+                    result.Items.Add(new ReleaseNoteItem { Text = paragraph });
+                }
+
+                if (result.Items.Count >= 30)
+                    break;
+            }
+
+            return result;
+        }
+
+        private static string CleanMarkdownInline(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+                return string.Empty;
+
+            // [label](url) -> label
+            text = Regex.Replace(text, @"\[([^\]]+)\]\([^)]+\)", "$1");
+            // Strip trailing GitHub PR metadata " by @user in https://..."
+            text = Regex.Replace(text, @"\s+by\s+@\S+\s+in\s+https?://\S+$", "", RegexOptions.IgnoreCase);
+            // Strip inline code backticks, bold, and italic markers
+            text = text.Replace("`", "");
+            text = Regex.Replace(text, @"\*\*(.+?)\*\*", "$1");
+            text = Regex.Replace(text, @"__(.+?)__", "$1");
+            text = Regex.Replace(text, @"(?<!\w)\*(.+?)\*(?!\w)", "$1");
+            return text.Trim();
         }
     }
 }

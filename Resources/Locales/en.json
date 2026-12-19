@@ -444,5 +444,9 @@
   "pinGuide.benefitLocationDesc": "Windows 11 only saves rearranged taskbar positions across restarts for pinned icons.",
   "pinGuide.benefitPreviewTitle": "Hides window hover preview",
   "pinGuide.benefitPreviewDesc": "Once pinned, Bins removes the temporary background window so hovering won't pop up a preview card.",
-  "pinGuide.dontShowAgain": "Don't show again"
+  "pinGuide.dontShowAgain": "Don't show again",
+  "omni.footerHint": "↑↓ Navigate   •   Enter Open / Focus   •   Shift+Enter New Window   •   Ctrl+Shift+Enter Run as Admin",
+  "omni.runAsAdminTooltip": "Always runs as administrator",
+  "omni.running": "Running",
+  "omni.runningOpen": "{0} open"
 }

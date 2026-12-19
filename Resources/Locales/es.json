@@ -444,5 +444,9 @@
   "pinGuide.benefitLocationDesc": "Windows 11 solo guarda las posiciones reordenadas de la barra de tareas entre reinicios para iconos anclados.",
   "pinGuide.benefitPreviewTitle": "Oculta la vista previa al pasar el cursor",
   "pinGuide.benefitPreviewDesc": "Una vez anclado, Bins elimina la ventana temporal en segundo plano para que al pasar el cursor no aparezca una tarjeta de vista previa.",
-  "pinGuide.dontShowAgain": "No volver a mostrar"
+  "pinGuide.dontShowAgain": "No volver a mostrar",
+  "omni.footerHint": "↑↓ Navegar   •   Enter Abrir / Enfocar   •   Shift+Enter Nueva ventana   •   Ctrl+Shift+Enter Ejecutar como admin",
+  "omni.runAsAdminTooltip": "Siempre se ejecuta como administrador",
+  "omni.running": "En ejecución",
+  "omni.runningOpen": "{0} abiertas"
 }

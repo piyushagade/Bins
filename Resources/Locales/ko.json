@@ -444,5 +444,9 @@
   "pinGuide.benefitLocationDesc": "Windows 11은 고정된 아이콘에 대해서만 다시 시작한 후에도 작업 표시줄 순서를 유지합니다.",
   "pinGuide.benefitPreviewTitle": "창 호버 미리 보기 숨김",
   "pinGuide.benefitPreviewDesc": "고정되면 Bins가 임시 백그라운드 창을 제거하므로 마우스를 올려도 미리 보기 카드가 뜨지 않습니다.",
-  "pinGuide.dontShowAgain": "다시 표시 안 함"
+  "pinGuide.dontShowAgain": "다시 표시 안 함",
+  "omni.footerHint": "↑↓ 이동   •   Enter 열기 / 포커스   •   Shift+Enter 새 창   •   Ctrl+Shift+Enter 관리자 권한으로 실행",
+  "omni.runAsAdminTooltip": "항상 관리자 권한으로 실행",
+  "omni.running": "실행 중",
+  "omni.runningOpen": "{0}개 열림"
 }

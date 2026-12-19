@@ -385,11 +385,43 @@ namespace WinBins.Services
             }
 
             // Windows 11 XAML Alt+Tab ("Task Switching"), Win+Tab ("Task View"), and Snap Assist use
-            // XamlExplorerHostIslandWindow with a non-empty title, whereas tray overflow flyouts have an empty title.
-            if (string.Equals(cls, "XamlExplorerHostIslandWindow", StringComparison.OrdinalIgnoreCase) &&
-                Win32Interop.GetWindowTextLengthW(hwnd) > 0)
+            // XamlExplorerHostIslandWindow, but Windows 11 ALSO reuses that same class for small
+            // non-foreground taskbar hover thumbnails, tooltips, and flyouts. Require foreground +
+            // switcher-sized bounds (or explicit switcher title) so hovering taskbar icons never triggers it.
+            if (string.Equals(cls, "XamlExplorerHostIslandWindow", StringComparison.OrdinalIgnoreCase))
             {
-                return true;
+                if (Win32Interop.GetForegroundWindow() != hwnd)
+                    return false;
+
+                string title = Win32Interop.GetWindowTextSafe(hwnd);
+                if (string.IsNullOrWhiteSpace(title))
+                    return false;
+
+                if (title.IndexOf("Task Switching", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    title.IndexOf("Task View", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    title.IndexOf("Snap", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return true;
+                }
+
+                // Fallback for localized Windows titles: real switchers / Snap Assist cover a large
+                // portion of the monitor, whereas taskbar hover previews and flyouts are small.
+                if (Win32Interop.GetWindowRect(hwnd, out Win32Interop.RECT wr))
+                {
+                    int w = wr.Right - wr.Left;
+                    int h = wr.Bottom - wr.Top;
+                    IntPtr hMon = Win32Interop.MonitorFromWindow(hwnd, Win32Interop.MONITOR_DEFAULTTONEAREST);
+                    var mi = new Win32Interop.MONITORINFO { cbSize = Marshal.SizeOf(typeof(Win32Interop.MONITORINFO)) };
+                    if (hMon != IntPtr.Zero && Win32Interop.GetMonitorInfoW(hMon, ref mi))
+                    {
+                        int monW = Math.Max(1, mi.rcMonitor.Right - mi.rcMonitor.Left);
+                        int monH = Math.Max(1, mi.rcMonitor.Bottom - mi.rcMonitor.Top);
+                        if (w >= monW * 0.35 && h >= monH * 0.25)
+                        {
+                            return true;
+                        }
+                    }
+                }
             }
 
             return false;
@@ -577,7 +609,7 @@ namespace WinBins.Services
             if (eventType == Win32Interop.EVENT_OBJECT_SHOW && idObject != Win32Interop.OBJID_WINDOW)
                 return;
 
-            if (eventType == Win32Interop.EVENT_SYSTEM_FOREGROUND || eventType == Win32Interop.EVENT_OBJECT_SHOW)
+            if (eventType == Win32Interop.EVENT_SYSTEM_FOREGROUND)
             {
                 if (_hiddenHwnds.Count > 0 && IsTaskSwitcherWindow(hwnd))
                 {
@@ -585,12 +617,15 @@ namespace WinBins.Services
                     return;
                 }
 
-                if (_switcherRestoreActive && eventType == Win32Interop.EVENT_SYSTEM_FOREGROUND)
+                if (_switcherRestoreActive)
                 {
                     ScheduleSwitcherEndCheck();
                     return;
                 }
+            }
 
+            if (eventType == Win32Interop.EVENT_SYSTEM_FOREGROUND || eventType == Win32Interop.EVENT_OBJECT_SHOW)
+            {
                 // Zero-delay pre-hide when a folder was just launched from a Bin:
                 // Explorer creates & shows CabinetWClass before Shell.Application populates LocationURL.
                 if (!string.IsNullOrEmpty(_pendingBinFolderLaunchPath) &&
